@@ -60,9 +60,21 @@
 /* Navbar publique (landing) */
 .nav-pill.public .nav-links { justify-content: center; }
 
-/* Masquer sur mobile : la barre du bas prend le relais */
+/* Masquer sur mobile : la barre du bas prend le relais (sauf navbar publique) */
 @media (max-width: 768px) {
   .nav-pill { display: none; }
+  .nav-pill.public {
+    display: flex;
+    top: 10px;
+    width: calc(100% - 20px);
+    padding: 4px 8px 4px 12px;
+    gap: 6px;
+  }
+  .nav-pill.public .nav-links { display: none; }
+  .nav-pill.public .nav-brand { font-size: 0.95rem; margin-right: 0; }
+  .nav-pill.public .nav-actions { gap: 4px; }
+  .nav-pill.public .nav-actions .btn-primary { display: none; }
+  .nav-pill.public .nav-actions .btn-sm { padding: 0 10px; min-height: 34px; font-size: var(--fs-xs); }
 }
 @media (max-width: 1060px) and (min-width: 769px) {
   .nav-link span { display: none; }

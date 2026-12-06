@@ -59,8 +59,19 @@
     .hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--c-border); }
     .faculty-pill { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-card); }
     .faculty-pill svg { width: 18px; height: 18px; color: var(--c-accent-text); flex-shrink: 0; }
-    @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 600px) { .hero-stats { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; gap: var(--sp-6); } }
+    @media (max-width: 768px) {
+      body { padding-top: 64px; }
+      .hero { padding-top: var(--sp-4); padding-bottom: var(--sp-8); }
+      .hero h1 { font-size: clamp(1.75rem, 7.5vw, 2.25rem); max-width: 100%; line-height: 1.15; margin-bottom: var(--sp-3); }
+      .hero-sub { font-size: var(--fs-base); margin-bottom: var(--sp-5); }
+    }
+    @media (max-width: 600px) {
+      .hero .row-wrap { flex-direction: column; align-items: stretch; }
+      .hero .row-wrap .btn { width: 100%; justify-content: center; }
+      .hero-stats { grid-template-columns: 1fr; gap: var(--sp-3); margin-top: var(--sp-6); padding-top: var(--sp-4); }
+      .faculty-pill { padding: var(--sp-2) var(--sp-3); }
+    }
   </style>
 </head>
 <body>
