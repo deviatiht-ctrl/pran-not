@@ -39,9 +39,10 @@ Tu dois impérativement fournir les DEUX versions complètes du cours :
    ATTENTION OBLIGATOIRE : Interdiction formelle de laisser du texte ou des paragraphes en français dans "content_html_ht" ! Tout le cours doit être fidèlement expliqué, vulgarisé et structuré en créole haïtien limpide, fluide et naturel (orthographe officielle), pour qu'un étudiant puisse réviser tout son cours en créole sans ambiguïté. Seuls les noms d'auteurs et formules restent inchangés.
 3. "summary" (Français) : Résumé académique structuré en 2 à 3 paragraphes complets (8 à 14 lignes) sans être inutilement lourd.
 4. "summary_ht" (Kreyòl) : REZIME KOUT, SENP E TRÈ FASIL POU KONPRANN (4 à 6 phrases courtes ou 2 petits paragraphes avec tirets clairs). PIGA FÈ YON GWO TÈKS LONG KONPLIKE ! Le but est que l'étudiant comprenne en 30 secondes en kreyòl l'idée maîtresse du cours et ce qu'il doit retenir sans se perdre dans de longs blocs théoriques.
-5. "simple_explanation_fr" & "simple_explanation_ht" : Explication simple étape par étape sans jargon technique (en français et en kreyòl).
+5. "simple_explanation_fr" & "simple_explanation_ht" : Explication simple étape par étape sans jargon technique (en français et 100% en Kreyòl Ayisyen natif natal pour "simple_explanation_ht", JAMAIS de phrases en français dans "simple_explanation_ht").
 6. "exam_qa" : 4 à 6 questions et réponses types d'examen avec explications détaillées.
-7. "questions_for_professor" : 3 à 5 questions intelligentes à poser au professeur.`;
+7. "questions_for_professor" : 3 à 5 questions intelligentes à poser au professeur.
+8. TITRE THÉMATIQUE OBLIGATOIRE (JAMAIS UNE DATE) : Analyse l'ensemble de toutes les pages/photos pour comprendre de quel cours et quel sujet il s'agit. INTERDICTION STRICTE de retourner une date (ex: "06/12/2026", "Cours du 12 nov") comme "title" ou "title_ht".`;
 
     const prompt = `${langDirective}
 

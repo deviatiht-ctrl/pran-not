@@ -392,7 +392,7 @@ Deno.serve(async (req) => {
     const shouldCallGemini = Boolean(geminiKey)
       && geminiCfg?.status !== 'disabled'
       && bytes.byteLength <= MAX_GEMINI_AUDIO_BYTES
-      && (groqFailed || !groqText || mode === 'detailed');
+      && (groqFailed || !groqText || groqText.trim().length < 8 || mode === 'detailed');
 
     if (shouldCallGemini) {
       const gemModels = mode === 'detailed'

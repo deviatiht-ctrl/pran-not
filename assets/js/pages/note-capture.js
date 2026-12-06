@@ -21,7 +21,7 @@ import { ocrBoard, transcribeAudio, processNote, askTutor, correctRawTextSense, 
 import { enqueue, isDataSaver, cacheGet, cacheSet, cacheDel, isNetworkError } from '../offline.js';
 
 const db = window.db;
-const SEGMENT_ROTATE_SECONDS = 45;
+const SEGMENT_ROTATE_SECONDS = 90;
 
 let currentMode = 'photo';
 let profileRef = null;
@@ -1015,10 +1015,13 @@ function startLiveSpeechPreview(langVal) {
   const box = document.getElementById('live-speech-box');
   const prev = document.getElementById('live-speech-preview');
   liveSpeechBuffer = '';
-  // Seule la langue française a un modèle Web Speech standard fiable dans Chrome.
-  // Pour le Kreyòl ayisyen, on s'appuie directement sur Whisper large-v3 & Gemini Audio
-  // pour éviter que Chrome n'invente des mots français sans queue ni tête.
-  if (!SR || !navigator.onLine || !box || !prev || langVal === 'ht') return;
+  if (box && prev) {
+    box.hidden = false;
+    prev.textContent = currentLang() === 'fr'
+      ? 'L\'IA écoute la voix en direct (sauvegarde audio toutes les 90 s)...'
+      : 'IA ap koute vwa a an dirèk (segman odyo chak 90 segonn)...';
+  }
+  if (!SR || !navigator.onLine || !box || !prev) return;
   try {
     speechRecognition = new SR();
     speechRecognition.continuous = true;
@@ -1107,6 +1110,7 @@ function spawnSegmentRecorder(stream, mime) {
         mime: finalMime,
         ext,
         duration: segDuration,
+        peak: observedPeak,
         status: 'pending',
         transcript: '',
         liveDraft: capturedLiveDraft(),
@@ -1122,10 +1126,18 @@ function spawnSegmentRecorder(stream, mime) {
 
       // Si l'enregistrement continue, différer la transcription lourde vers la fin ou la traiter en douceur
       // pour éviter de saturer le CPU/mémoire de l'appareil pendant la capture continue
-      if (navigator.onLine) {
+      if (navigator.onLine && !userRef?.is_offline_guest) {
         enqueueTranscription(clip);
       } else {
         clip.status = 'offline';
+        if (clip.liveDraft) {
+          clip.transcript = clip.liveDraft;
+          const area = document.getElementById('raw-text');
+          if (area) {
+            area.value = `${area.value}\n\n${clip.liveDraft}`.trim();
+            updateRawWordCount();
+          }
+        }
         renderAudioClips();
         toast(t('offline.saved_locally'), 'info');
       }
@@ -1259,10 +1271,12 @@ function togglePauseRecording() {
   const btn = document.getElementById('rec-pause-btn');
   if (mediaRecorder.state === 'recording') {
     mediaRecorder.pause();
+    stopLiveSpeechPreview();
     document.getElementById('rec-dot').hidden = true;
     btn.innerHTML = `${icon('play')}<span>${esc(t('capture.rec_resume'))}</span>`;
   } else if (mediaRecorder.state === 'paused') {
     mediaRecorder.resume();
+    startLiveSpeechPreview(document.getElementById('note-lang')?.value || 'ht');
     document.getElementById('rec-dot').hidden = false;
     btn.innerHTML = `${icon('pause')}<span>${esc(t('capture.rec_pause'))}</span>`;
   }
@@ -1395,11 +1409,27 @@ window.addEventListener('online', () => {
 });
 
 function enqueueTranscription(clip, isRetry = false) {
-  transcribeQueue = transcribeQueue.then(() => transcribeClip(clip, isRetry)).catch(() => {});
+  transcribeQueue = transcribeQueue
+    .then(() => transcribeClip(clip, isRetry))
+    .then(() => new Promise((r) => setTimeout(r, 350)))
+    .catch(() => {});
   return transcribeQueue;
 }
 
 async function transcribeClip(clip, isRetry = false) {
+  if (!navigator.onLine || userRef?.is_offline_guest) {
+    clip.status = 'offline';
+    if (clip.liveDraft && !clip.transcript) {
+      clip.transcript = clip.liveDraft;
+      const area = document.getElementById('raw-text');
+      if (area) {
+        area.value = `${area.value}\n\n${clip.liveDraft}`.trim();
+        updateRawWordCount();
+      }
+    }
+    renderAudioClips();
+    return;
+  }
   const idx = audioChunksBlobs.indexOf(clip);
   clip.status = 'transcribing';
   clip.error = '';
@@ -1412,7 +1442,7 @@ async function transcribeClip(clip, isRetry = false) {
     const area = document.getElementById('raw-text');
     const previousContext = (area.value.trim() || clip.liveDraft || '').slice(-260);
 
-    const res = await transcribeAudio({
+    let res = await transcribeAudio({
       audioBase64: b64,
       mimeType: clip.mime || 'audio/webm',
       language: document.getElementById('note-lang').value,
@@ -1422,6 +1452,20 @@ async function transcribeClip(clip, isRetry = false) {
       faculty: profileRef?.faculty_id || '',
       previousContext,
     });
+
+    // Si mode 'fast' pa jwenn tèks sou yon odyo ki gen son, relanse ak Gemini Audio ('detailed') pou IA a tande vwa a dirèkteman
+    if (!(res?.text || '').trim() && transcribePrecision === 'fast' && (!clip.peak || clip.peak >= 0.002)) {
+      res = await transcribeAudio({
+        audioBase64: b64,
+        mimeType: clip.mime || 'audio/webm',
+        language: document.getElementById('note-lang').value,
+        chunkIndex: Math.max(0, idx),
+        mode: 'detailed',
+        courseName,
+        faculty: profileRef?.faculty_id || '',
+        previousContext,
+      });
+    }
 
     clip.status = 'done';
     clip.provider = res?.provider || '';
@@ -1635,7 +1679,8 @@ async function runStructureAi(mode = 'bilingual', btnEl = null) {
       term_definitions: Array.isArray(res.term_definitions) ? res.term_definitions : [],
     };
     renderTermDefinitionsPreview(structuredData.term_definitions);
-    if (res.title) document.getElementById('note-title').value = res.title;
+    const bestTitle = (chosenLang === 'ht' ? (res.title_ht || res.title) : (res.title || res.title_ht)) || '';
+    if (bestTitle) document.getElementById('note-title').value = bestTitle;
     if (quill) {
       const htmlToSet = (chosenLang === 'ht' && res.content_html_ht) ? res.content_html_ht : (res.content_html || res.content_html_ht);
       if (htmlToSet) quill.root.innerHTML = sanitizeHtml(htmlToSet);

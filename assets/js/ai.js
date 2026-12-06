@@ -265,7 +265,12 @@ export function makeSimpleCreoleSummary(text, title = '') {
     return cleanText;
   }
 
-  // Découper en phrases pour extraire les idées essentielles
+  // Si le texte est français, ne JAMAIS injecter des phrases françaises dans le résumé créole
+  if (isClearlyFrench(cleanText)) {
+    return `Kou sa a konsantre sou "${cleanTitle}".\n\nEsansyèl sa pou w konprann :\n• Pwen kle : Pwofesè a prezante nosyon ak règ fondamantal sou "${cleanTitle}".\n• Objektif : Konprann mekanis yo ak kijan pou w aplike yo nan egzèsis ak egzamen.\n• Konsèy : Gade vèsyon konplè an Kreyòl la anba a pou w wè tout eksplikasyon ak egzanp yo.`;
+  }
+
+  // Découper en phrases pour extraire les idées essentielles (déjà créole ou neutre)
   const sentences = cleanText
     .split(/(?<=[.!?])\s+/)
     .map(s => s.trim())
@@ -394,6 +399,35 @@ Retourne STRICTEMENT un tableau JSON valide (sans texte avant ni après) :
   }));
 }
 
+async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chosenLang) {
+  if (!res.content_html_ht || isClearlyFrench(res.content_html_ht) || res.content_html_ht === res.content_html) {
+    res.content_html_ht = await kreyolizeTextOrHtml(res.content_html || rawText, res.title_ht || res.title);
+  }
+  if (!res.summary_ht || isClearlyFrench(res.summary_ht) || res.summary_ht.length > 480 || res.summary_ht === res.summary) {
+    const translatedSum = await kreyolizeTextOrHtml(res.summary || rawText.slice(0, 2000), res.title_ht || res.title);
+    res.summary_ht = (translatedSum && !isClearlyFrench(translatedSum))
+      ? translatedSum.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+      : makeSimpleCreoleSummary(res.summary_ht || res.summary || rawText, res.title_ht || res.title);
+  }
+  if (!res.simple_explanation_ht || isClearlyFrench(res.simple_explanation_ht) || res.simple_explanation_ht === res.simple_explanation_fr) {
+    const translatedExp = await kreyolizeTextOrHtml(res.simple_explanation_fr || res.summary || rawText.slice(0, 2000), res.title_ht || res.title);
+    if (translatedExp && !isClearlyFrench(translatedExp)) {
+      res.simple_explanation_ht = translatedExp;
+    }
+  }
+  const isDateTitle = (s) => /^\s*(cours\s+du\s+|kou\s+|n[òo]t\s+)?\d{1,4}[\/\-.\s]\d{1,2}([\/\-.\s]\d{2,4})?\s*$/i.test(String(s || ''));
+  if (isDateTitle(res.title) && Array.isArray(res.keywords) && res.keywords[0]) {
+    res.title = String(res.keywords[0]);
+  }
+  if (isDateTitle(res.title_ht) && Array.isArray(res.keywords) && res.keywords[0]) {
+    res.title_ht = String(res.keywords[0]);
+  }
+  if (cleanHighlighted.length && (!Array.isArray(res.term_definitions) || !res.term_definitions.length)) {
+    res.term_definitions = await defineHighlightedTerms({ terms: cleanHighlighted, contextText: rawText, language: chosenLang });
+  }
+  return res;
+}
+
 /** Structuration complète d'une note brute + suggestion de cours. */
 export async function processNote({ rawText, highlightedTerms = [], language, faculty, level, courses = [], noteId, mode = 'standard' } = {}) {
   // En université, les notes structurées de révision sont rédigées en Français académique par défaut,
@@ -412,17 +446,7 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
       mode,
     });
     if (res && (res.content_html || res.title || res.summary)) {
-      // Sécurisation stricte du bilinguisme créole
-      if (!res.content_html_ht || isClearlyFrench(res.content_html_ht) || res.content_html_ht === res.content_html) {
-        res.content_html_ht = await kreyolizeTextOrHtml(res.content_html || rawText, res.title_ht || res.title);
-      }
-      if (!res.summary_ht || isClearlyFrench(res.summary_ht) || res.summary_ht.length > 350 || res.summary_ht === res.summary) {
-        res.summary_ht = makeSimpleCreoleSummary(res.summary_ht || res.summary || rawText, res.title_ht || res.title);
-      }
-      if (cleanHighlighted.length && (!Array.isArray(res.term_definitions) || !res.term_definitions.length)) {
-        res.term_definitions = await defineHighlightedTerms({ terms: cleanHighlighted, contextText: rawText, language: chosenLang });
-      }
-      return res;
+      return await finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chosenLang);
     }
   } catch (err) {
     console.warn('[ai] process-note edge function failed, activating deep academic fallback via askTutor:', err);
@@ -522,15 +546,7 @@ ${String(rawText || '').slice(0, 24000)}`;
       if (!parsed.content_text && parsed.content_html) {
         parsed.content_text = parsed.content_html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       }
-      if (!parsed.content_html_ht || isClearlyFrench(parsed.content_html_ht) || parsed.content_html_ht === parsed.content_html) {
-        parsed.content_html_ht = await kreyolizeTextOrHtml(parsed.content_html || rawText, parsed.title_ht || parsed.title);
-      }
-      if (!parsed.summary_ht || isClearlyFrench(parsed.summary_ht) || parsed.summary_ht.length > 350 || parsed.summary_ht === parsed.summary) {
-        parsed.summary_ht = makeSimpleCreoleSummary(parsed.summary_ht || parsed.summary || rawText, parsed.title_ht || parsed.title);
-      }
-      if (cleanHighlighted.length && (!Array.isArray(parsed.term_definitions) || !parsed.term_definitions.length)) {
-        parsed.term_definitions = await defineHighlightedTerms({ terms: cleanHighlighted, contextText: rawText, language: chosenLang });
-      }
+      await finalizeBilingualNoteFields(parsed, rawText, cleanHighlighted, chosenLang);
       if (!parsed.simple_explanation_fr) {
         parsed.simple_explanation_fr = parsed.summary || 'Explication synthétique et détaillée du cours pour révision.';
       }
