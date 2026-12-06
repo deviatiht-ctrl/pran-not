@@ -8,7 +8,7 @@ import { requireAuth, appUrl, recordActivity, awardXp } from '../auth.js';
 import { initAppChrome, setTutorContext, toggleTutorDrawer } from '../navbar.js';
 import { t, getLang, formatDate } from '../i18n.js';
 import {
-  icons, icon, esc, sanitizeHtml, renderMarkdown, openModal, confirmDialog,
+  icons, icon, esc, sanitizeHtml, renderMarkdown, enhanceRichContent, openModal, confirmDialog,
   toast, handleError, setLoading, getParam, isUuid, pageEnter, promptDialog,
   htmlToText, uid,
 } from '../utils.js';
@@ -448,6 +448,7 @@ async function renderNote() {
     </div>`;
 
   icons(root);
+  enhanceRichContent(root);
   await renderSources();
   bindActions();
 }
@@ -1783,6 +1784,7 @@ function bindActions() {
           </div>
         `;
         icons(nvResult);
+        enhanceRichContent(nvResult);
 
         nvResult.querySelector('#nv-ai-insert-note')?.addEventListener('click', async (e) => {
           const insertBtn = e.currentTarget;
@@ -1802,6 +1804,7 @@ function bindActions() {
             if (proseArticle) {
               proseArticle.insertAdjacentHTML('beforeend', insertionHtml);
               icons(proseArticle);
+              enhanceRichContent(proseArticle);
             }
 
             // Sove nan baz done oswa kach

@@ -7,7 +7,7 @@
 import { appUrl, initials, isAdmin, signOut } from './auth.js';
 import { t, getLang, setLang, onLangChange } from './i18n.js';
 import {
-  esc, icons, icon, openModal, debounce, renderMarkdown, toast, handleError,
+  esc, icons, icon, openModal, debounce, renderMarkdown, enhanceRichContent, toast, handleError,
 } from './utils.js';
 import { askTutor } from './ai.js';
 import { initOffline, cacheGet, getQueueItems } from './offline.js';
@@ -715,6 +715,7 @@ async function sendTutorMessage(text, mode = 'standard') {
       + (needsVerificationNotice()
         ? `<div class="text-xs muted mt-2">${esc(t('tutor.verify_short'))}</div>`
         : '');
+    enhanceRichContent(typing);
     box.scrollTop = box.scrollHeight;
   } catch (err) {
     typing.remove();

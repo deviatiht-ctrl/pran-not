@@ -199,6 +199,7 @@ function renderStep() {
     setLoading(finishBtn, true);
     try {
       await readyPromise;
+      const fullName = document.getElementById('onb-name')?.value?.trim() || '';
       let university = document.getElementById('onb-uni')?.value?.trim() || '';
       if (!fullName || !university) {
         step = 1;

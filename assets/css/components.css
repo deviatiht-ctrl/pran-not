@@ -148,7 +148,7 @@ html[data-card-style="tinted"] .card {
 .input[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--c-error); }
 .textarea { min-height: 120px; resize: vertical; line-height: var(--lh-body); }
 .select {
-  appearance: none; padding-right: 40px;
+  -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 40px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231B2A4A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 14px center;
 }
@@ -891,3 +891,28 @@ html[data-theme-mode="dark"] .toast {
 @media (max-width: 960px) {
   .live-class-grid { grid-template-columns: 1fr; }
 }
+
+/* Tableaux, blocs de code & diagrammes Mermaid (notes & tuteur IA) */
+.table-wrap {
+  width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  margin: var(--sp-3) 0; border: 1px solid var(--c-border); border-radius: var(--r-md);
+}
+.table {
+  width: 100%; border-collapse: collapse; font-size: var(--fs-sm); text-align: left;
+}
+.table th, .table td {
+  padding: 8px 12px; border-bottom: 1px solid var(--c-border); vertical-align: top;
+}
+.table th {
+  background: var(--c-surface); font-weight: 600; color: var(--c-navy); white-space: nowrap;
+}
+.table tbody tr:last-child td { border-bottom: 0; }
+.code-block {
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md);
+  padding: var(--sp-3); overflow-x: auto; font-size: var(--fs-xs); line-height: 1.5; margin: var(--sp-3) 0;
+}
+.mermaid {
+  background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--r-md);
+  padding: var(--sp-3); overflow-x: auto; margin: var(--sp-3) 0; text-align: center;
+}
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }

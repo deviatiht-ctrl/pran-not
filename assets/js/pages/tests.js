@@ -245,7 +245,7 @@ function renderLists() {
     renderChart();
   }
 
-  if (navigator.onLine) {
+  if (navigator.onLine && !user.is_offline_guest) {
     try {
       const [cRes, uRes, tRes, aRes, kRes] = await Promise.all([
         db.from('pran_not_courses').select('id, name, mastery').eq('user_id', userRef.id).eq('archived', false).order('name'),
@@ -272,7 +272,11 @@ function renderLists() {
         handleError(err);
       }
     }
-  } else if (!cachedTests) {
+  } else {
+    const localCourses = await cacheGet(`courses_list_${user.id}`).then((c) => c || cacheGet('courses_list'));
+    if (Array.isArray(localCourses) && localCourses.length) {
+      courses = localCourses.filter((c) => !c.user_id || c.user_id === user.id);
+    }
     renderLists();
   }
 

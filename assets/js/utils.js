@@ -165,22 +165,85 @@ export function htmlToText(html) {
 }
 
 /**
- * Markdown minimal et sûr pour les réponses de l'IA :
- * titres (#), gras, italique, code, listes, paragraphes. Le texte est échappé d'abord.
+ * Markdown enrichi et sûr pour les notes et réponses de l'IA :
+ * titres (#), gras, italique, code, blocs de code, mermaid, tableaux,
+ * formules LaTeX ($...$, $$...$$), listes, citations, paragraphes.
  */
 export function renderMarkdown(md) {
   if (!md) return '';
-  const lines = esc(md).replace(/\r/g, '').split('\n');
+  const mathTokens = [];
+  const stashMath = (raw) => {
+    const idx = mathTokens.length;
+    mathTokens.push(raw);
+    return `@@MATH_${idx}@@`;
+  };
+  // Protect LaTeX blocks and inline math before HTML escaping & markdown inline rules
+  let pre = String(md).replace(/\r/g, '');
+  pre = pre.replace(/\$\$([\s\S]+?)\$\$/g, (m) => stashMath(m));
+  pre = pre.replace(/\\\[([\s\S]+?)\\\]/g, (m) => stashMath(m));
+  pre = pre.replace(/\\\(([\s\S]+?)\\\)/g, (m) => stashMath(m));
+  pre = pre.replace(/(^|[^\\$])\$([^\n$]+?)\$/g, (m, p1, body) => `${p1}${stashMath('$' + body + '$')}`);
+
+  const lines = esc(pre).split('\n');
   const out = [];
   let list = null; // 'ul' | 'ol'
-  const inline = (s) => s
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-    .replace(/==([^=]+)==/g, '<mark>$1</mark>');
+  const restoreMath = (s) => s.replace(/@@MATH_(\d+)@@/g, (_, i) => esc(mathTokens[Number(i)] || ''));
+  const inline = (s) => restoreMath(
+    s
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+      .replace(/==([^=]+)==/g, '<mark>$1</mark>')
+  );
   const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
-  for (const raw of lines) {
-    const line = raw.trimEnd();
+  const isTableSep = (s) => /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/.test(s);
+  const splitRow = (s) => {
+    const trimmed = s.trim().replace(/^\|/, '').replace(/\|$/, '');
+    return trimmed.split('|').map((c) => c.trim());
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trimEnd();
+
+    // Fenced code blocks & mermaid diagrams
+    const fence = line.match(/^```(\w*)\s*$/);
+    if (fence) {
+      closeList();
+      const lang = (fence[1] || '').toLowerCase();
+      const buf = [];
+      i++;
+      while (i < lines.length && !/^```\s*$/.test(lines[i].trimEnd())) {
+        buf.push(lines[i]);
+        i++;
+      }
+      const codeStr = restoreMath(buf.join('\n'));
+      if (lang === 'mermaid') {
+        out.push(`<div class="mermaid">${codeStr}</div>`);
+      } else {
+        out.push(`<pre class="code-block"><code>${codeStr}</code></pre>`);
+      }
+      continue;
+    }
+
+    // Markdown tables: header row + separator row
+    if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      closeList();
+      const headers = splitRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      i--; // step back for outer loop
+      const thead = `<thead><tr>${headers.map((h) => `<th>${inline(h)}</th>`).join('')}</tr></thead>`;
+      const tbody = rows.length
+        ? `<tbody>${rows.map((r) => `<tr>${headers.map((_, idx) => `<td>${inline(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody>`
+        : '';
+      out.push(`<div class="table-wrap"><table class="table">${thead}${tbody}</table></div>`);
+      continue;
+    }
+
     let m;
     if (!line.trim()) { closeList(); continue; }
     if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
@@ -203,6 +266,82 @@ export function renderMarkdown(md) {
   }
   closeList();
   return out.join('');
+}
+
+let _katexPromise = null;
+function loadKatex() {
+  if (window.renderMathInElement) return Promise.resolve();
+  if (_katexPromise) return _katexPromise;
+  _katexPromise = new Promise((resolve) => {
+    if (!document.querySelector('link[href*="katex.min.css"]')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';
+      document.head.appendChild(link);
+    }
+    const s1 = document.createElement('script');
+    s1.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';
+    s1.onload = () => {
+      const s2 = document.createElement('script');
+      s2.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js';
+      s2.onload = () => resolve();
+      s2.onerror = () => resolve();
+      document.head.appendChild(s2);
+    };
+    s1.onerror = () => resolve();
+    document.head.appendChild(s1);
+  });
+  return _katexPromise;
+}
+
+let _mermaidPromise = null;
+function loadMermaid() {
+  if (window.mermaid) return Promise.resolve();
+  if (_mermaidPromise) return _mermaidPromise;
+  _mermaidPromise = new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+    s.onload = () => {
+      try {
+        window.mermaid?.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict' });
+      } catch {}
+      resolve();
+    };
+    s.onerror = () => resolve();
+    document.head.appendChild(s);
+  });
+  return _mermaidPromise;
+}
+
+/**
+ * Rend les formules LaTeX (KaTeX) et diagrammes/graphes (Mermaid) dans un conteneur DOM.
+ * @param {HTMLElement|null} container
+ */
+export async function enhanceRichContent(container) {
+  if (!container) return;
+  const text = container.textContent || '';
+  const hasMath = /\$\$[\s\S]+?\$\$|\$[^\n$]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/.test(text);
+  const mermaidNodes = Array.from(container.querySelectorAll('.mermaid:not([data-processed])'));
+  if (hasMath) {
+    await loadKatex();
+    try {
+      window.renderMathInElement?.(container, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\[', right: '\\]', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+        ],
+        throwOnError: false,
+      });
+    } catch {}
+  }
+  if (mermaidNodes.length) {
+    await loadMermaid();
+    try {
+      await window.mermaid?.run({ nodes: mermaidNodes });
+    } catch {}
+  }
 }
 
 /* ------------------------------------------------------------------

@@ -6,7 +6,7 @@ import '../supabase.js';
 import { requireAuth, appUrl } from '../auth.js';
 import { initAppChrome } from '../navbar.js';
 import { t, getLang, formatRelative } from '../i18n.js';
-import { icons, icon, esc, renderMarkdown, toast, handleError, pageEnter } from '../utils.js';
+import { icons, icon, esc, renderMarkdown, enhanceRichContent, toast, handleError, pageEnter } from '../utils.js';
 import { askTutor } from '../ai.js';
 
 const db = window.db;
@@ -66,6 +66,7 @@ function renderMessages() {
       ${m.role === 'user' ? esc(m.content) : renderMarkdown(m.content) + citesHtml}
     </div>`;
   }).join('');
+  enhanceRichContent(box);
   box.scrollTop = box.scrollHeight;
 }
 

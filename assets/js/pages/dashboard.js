@@ -255,7 +255,7 @@ function renderTodayClasses(rawCourses = []) {
   if (plan) renderPlan(plan);
   renderTodayClasses(cleanCachedCourses);
 
-  if (navigator.onLine) {
+  if (navigator.onLine && !user.is_offline_guest) {
     try {
       recordActivity().catch(() => {});
       const [sRes, pRes, cRes] = await Promise.all([
@@ -277,7 +277,11 @@ function renderTodayClasses(rawCourses = []) {
       if (stats) renderStats(stats, profile);
       if (plan) renderPlan(plan);
     } catch (err) {
-      if (!stats && !plan) handleError(err);
+      if (!stats && !plan) {
+        renderStats({}, profile);
+        renderPlan({ tasks: [] });
+        handleError(err);
+      }
     }
   } else if (!stats && !plan) {
     renderStats({}, profile);

@@ -97,7 +97,7 @@ export async function getProfile(force = false) {
   const user = await getUser();
   if (!user) return null;
 
-  if (!navigator.onLine) {
+  if (!navigator.onLine || user.is_offline_guest) {
     try {
       const raw = localStorage.getItem('prannot.profile');
       if (raw) {
@@ -105,6 +105,19 @@ export async function getProfile(force = false) {
         return profileCache;
       }
     } catch { /* ignore */ }
+    if (user.is_offline_guest) {
+      profileCache = {
+        id: user.id,
+        full_name: 'Etidyan Hors-ligne',
+        university: 'Inivèsite',
+        faculty_id: 'autre',
+        level: 'L1',
+        language: localStorage.getItem('prannot.lang') || 'ht',
+        onboarded: true,
+        daily_goal_minutes: 30,
+      };
+      return profileCache;
+    }
   }
 
   let data = null;
@@ -124,7 +137,7 @@ export async function getProfile(force = false) {
     } catch { /* ignore */ }
   }
 
-  if (!data && navigator.onLine) {
+  if (!data && navigator.onLine && !user.is_offline_guest) {
     // Crée le profil Pran Nòt si le compte existait déjà dans auth.users (projet Supabase partagé)
     try {
       const { error: ensureErr } = await db.rpc('pran_not_ensure_profile');
@@ -220,7 +233,7 @@ export async function requireAuth({ requireOnboarded = true } = {}) {
     } catch (err) {
       console.warn('[auth] profil indisponible', err);
     }
-  } else if (navigator.onLine) {
+  } else if (navigator.onLine && !session.user?.is_offline_guest) {
     // Stale-While-Revalidate : utiliser le profil local instantanément (<1ms),
     // et rafraîchir en arrière-plan sans bloquer le chargement de la page
     getProfile(true).then((fresh) => {
@@ -246,7 +259,7 @@ export async function requireAuth({ requireOnboarded = true } = {}) {
   }
 
   // Ping silencieux d'activité (toutes les 15 min) pour garder last_seen_at exact sur toutes les pages
-  if (requireOnboarded && navigator.onLine) {
+  if (requireOnboarded && navigator.onLine && !session.user?.is_offline_guest) {
     const lastPing = Number(sessionStorage.getItem('prannot.lastPing') || 0);
     if (Date.now() - lastPing > 15 * 60 * 1000) {
       sessionStorage.setItem('prannot.lastPing', String(Date.now()));
@@ -381,7 +394,7 @@ export function initials(name, email) {
 
 /** Signale une activité d'étude (série + XP de base). Silencieux hors-ligne. */
 export async function recordActivity() {
-  if (!navigator.onLine) return null;
+  if (!navigator.onLine || localStorage.getItem('prannot.offline_guest')) return null;
   try {
     const { data, error } = await db.rpc('pran_not_record_activity');
     if (error) throw error;
@@ -394,7 +407,7 @@ export async function recordActivity() {
 
 /** Attribue de l'XP (plafonné côté serveur). */
 export async function awardXp(amount, reason, refId = null) {
-  if (!navigator.onLine) return null;
+  if (!navigator.onLine || localStorage.getItem('prannot.offline_guest')) return null;
   try {
     const { data, error } = await db.rpc('pran_not_award_xp', { p_amount: amount, p_reason: reason, p_ref: refId });
     if (error) throw error;

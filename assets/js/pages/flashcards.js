@@ -83,7 +83,7 @@ async function openDeck(deckId) {
   let d = decks.find((x) => x.id === deckId) || null;
   let cards = (await cacheGet(`flashcards_deck_${deckId}`)) || null;
 
-  if (navigator.onLine) {
+  if (navigator.onLine && !user.is_offline_guest) {
     try {
       const [{ data: remoteDeck }, { data: remoteCards }] = await Promise.all([
         db.from('pran_not_flashcard_decks').select('*').eq('id', deckId).maybeSingle(),
@@ -304,10 +304,6 @@ async function dedupeCards() {
   setTutorContext({ contextType: 'general', contextTitle: t('flashcards.title') });
   pageEnter();
 
-  const [cachedCourses, cachedDecks] = await Promise.all([
-    cacheGet('courses_list'),
-    cacheGet('flashcard_decks'),
-  ]);
   const userCoursesKey = `courses_list_${user.id}`;
   const userDecksKey = `flashcard_decks_${user.id}`;
 
@@ -323,7 +319,7 @@ async function dedupeCards() {
     else renderDecks();
   }
 
-  if (navigator.onLine) {
+  if (navigator.onLine && !user.is_offline_guest) {
     try {
       const [cRes, dRes] = await Promise.all([
         db.from('pran_not_courses').select('id, name').eq('user_id', user.id).eq('archived', false).order('name'),
