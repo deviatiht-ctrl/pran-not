@@ -352,14 +352,58 @@ export function createClientCreoleContent(text, title = '') {
   `.trim();
 }
 
+/** Génère définitions et explications (FR + HT) pour les mots soulignés/surlignés par l'étudiant. */
+export async function defineHighlightedTerms({ terms = [], contextText = '', language = 'ht' } = {}) {
+  const cleanTerms = Array.from(new Set((terms || []).map((t) => String(t || '').trim()).filter(Boolean)));
+  if (!cleanTerms.length) return [];
+  try {
+    const prompt = `L'étudiant a souligné ces mots/expressions dans sa note car il veut leur définition et explication :
+${cleanTerms.map((t, i) => `${i + 1}. "${t}"`).join('\n')}
+
+Contexte de la note (extrait) :
+"""
+${String(contextText || '').slice(0, 1500)}
+"""
+
+Retourne STRICTEMENT un tableau JSON valide (sans texte avant ni après) :
+[
+  {
+    "term": "mot exact",
+    "definition_fr": "Définition académique claire en français",
+    "explanation_fr": "Explication simple avec exemple concret en français",
+    "definition_ht": "Definisyon klè an Kreyòl Ayisyen",
+    "explanation_ht": "Eksplikasyon senp ak egzanp konkrè an Kreyòl Ayisyen"
+  }
+]`;
+    const res = await askTutor({ message: prompt, language, contextType: 'note', mode: 'standard' });
+    const raw = (res?.reply || '').replace(/```json\s*|\s*```/g, '').trim();
+    const match = raw.match(/\[[\s\S]*\]/);
+    if (match) {
+      const parsed = JSON.parse(match[0]);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch (err) {
+    console.warn('[ai] defineHighlightedTerms fallback:', err);
+  }
+  return cleanTerms.map((term) => ({
+    term,
+    definition_fr: 'Terme souligné pour révision.',
+    explanation_fr: 'Connectez-vous à internet et relancez l\'analyse IA pour obtenir la définition détaillée.',
+    definition_ht: 'Mo sa a souliye pou revizyon.',
+    explanation_ht: 'Konekte ak entènèt epi relanse analiz IA a pou w jwenn definisyon ak eksplikasyon konplè a.',
+  }));
+}
+
 /** Structuration complète d'une note brute + suggestion de cours. */
-export async function processNote({ rawText, language, faculty, level, courses = [], noteId, mode = 'standard' } = {}) {
-  // En université en Haïti, les notes structurées de révision sont obligatoirement rédigées en Français académique par défaut,
+export async function processNote({ rawText, highlightedTerms = [], language, faculty, level, courses = [], noteId, mode = 'standard' } = {}) {
+  // En université, les notes structurées de révision sont rédigées en Français académique par défaut,
   // sauf si l'étudiant a expressément sélectionné le créole ('ht'). Les explications créoles sont accessibles via le bouton d'explication.
   const chosenLang = language === 'ht' ? 'ht' : 'fr';
+  const cleanHighlighted = Array.isArray(highlightedTerms) ? highlightedTerms.filter(Boolean) : [];
   try {
     const res = await callEdge('process-note', {
       rawText,
+      highlightedTerms: cleanHighlighted,
       language: chosenLang,
       faculty,
       level,
@@ -374,6 +418,9 @@ export async function processNote({ rawText, language, faculty, level, courses =
       }
       if (!res.summary_ht || isClearlyFrench(res.summary_ht) || res.summary_ht.length > 350 || res.summary_ht === res.summary) {
         res.summary_ht = makeSimpleCreoleSummary(res.summary_ht || res.summary || rawText, res.title_ht || res.title);
+      }
+      if (cleanHighlighted.length && (!Array.isArray(res.term_definitions) || !res.term_definitions.length)) {
+        res.term_definitions = await defineHighlightedTerms({ terms: cleanHighlighted, contextText: rawText, language: chosenLang });
       }
       return res;
     }
@@ -444,9 +491,18 @@ Retourne STRICTEMENT un seul objet JSON valide sans aucun texte avant ou après 
       "hint": "Ce qu'il faut écouter dans la réponse"
     }
   ],
+  "term_definitions": [
+    {
+      "term": "Mot souligné",
+      "definition_fr": "Définition en français",
+      "explanation_fr": "Explication simple avec exemple en français",
+      "definition_ht": "Definisyon an Kreyòl",
+      "explanation_ht": "Eksplikasyon senp ak egzanp an Kreyòl"
+    }
+  ],
   "suggested_course_id": null
 }
-
+${cleanHighlighted.length ? `\nMOTS SOULIGNÉS PAR L'ÉTUDIANT À DÉFINIR ET EXPLIQUER DANS "term_definitions" : ${cleanHighlighted.join(', ')}\n` : ''}
 Texte brut du cours :
 ${String(rawText || '').slice(0, 24000)}`;
 
@@ -471,6 +527,9 @@ ${String(rawText || '').slice(0, 24000)}`;
       }
       if (!parsed.summary_ht || isClearlyFrench(parsed.summary_ht) || parsed.summary_ht.length > 350 || parsed.summary_ht === parsed.summary) {
         parsed.summary_ht = makeSimpleCreoleSummary(parsed.summary_ht || parsed.summary || rawText, parsed.title_ht || parsed.title);
+      }
+      if (cleanHighlighted.length && (!Array.isArray(parsed.term_definitions) || !parsed.term_definitions.length)) {
+        parsed.term_definitions = await defineHighlightedTerms({ terms: cleanHighlighted, contextText: rawText, language: chosenLang });
       }
       if (!parsed.simple_explanation_fr) {
         parsed.simple_explanation_fr = parsed.summary || 'Explication synthétique et détaillée du cours pour révision.';

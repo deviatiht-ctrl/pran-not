@@ -279,6 +279,28 @@ async function renderNote() {
           </div>
         ` : ''}
 
+        <!-- Seksyon Definisyon & Eksplikasyon Mo Souliye yo -->
+        ${(Array.isArray(st.term_definitions) && st.term_definitions.length) ? `
+          <section class="card mb-4" id="note-section-term-defs" style="background:var(--c-surface-2);border-left:4px solid var(--c-accent);">
+            <div class="row-between mb-3">
+              <h3 class="card-title mb-0 text-sm font-bold" style="color:var(--c-navy);">
+                ${icon('book-open')}<span>${isFr ? 'Définitions & explications des mots soulignés' : 'Definisyon & eksplikasyon mo souliye yo'} (${st.term_definitions.length})</span>
+              </h3>
+            </div>
+            <div class="stack" style="gap:10px;">
+              ${st.term_definitions.map((d) => {
+                const defText = isFr ? (d.definition_fr || d.definition_ht || '') : (d.definition_ht || d.definition_fr || '');
+                const expText = isFr ? (d.explanation_fr || d.explanation_ht || '') : (d.explanation_ht || d.explanation_fr || '');
+                return `
+                  <div class="card p-3" style="background:var(--c-bg);border:1px solid var(--c-border);">
+                    <div class="font-bold text-sm" style="color:var(--c-navy);">${esc(d.term || '')}</div>
+                    ${defText ? `<div class="prose text-sm mt-1"><strong>${isFr ? 'Définition :' : 'Definisyon :'}</strong> ${renderMarkdown(defText)}</div>` : ''}
+                    ${expText ? `<div class="prose text-xs muted mt-1"><strong>${isFr ? 'Explication :' : 'Eksplikasyon :'}</strong> ${renderMarkdown(expText)}</div>` : ''}
+                  </div>`;
+              }).join('')}
+            </div>
+          </section>` : ''}
+
         <!-- Seksyon Eksplikasyon Senp Entegre (Fransè & Kreyòl) -->
         ${(st.simple_explanation_fr || st.simple_explanation_ht || st.simple_explanation) ? `
           <section class="card mb-4" id="note-section-simple-exp" style="background:var(--c-surface-2);border-left:4px solid var(--c-primary,#F97316);">

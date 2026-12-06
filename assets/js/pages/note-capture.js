@@ -1544,10 +1544,61 @@ async function handleImportFiles(fileList) {
 }
 
 /* ------------------------------------------------------------------
+   Extraction des mots soulignés / surlignés dans l'éditeur Quill
+   ------------------------------------------------------------------ */
+function extractHighlightedTermsFromQuill() {
+  if (!quill?.root?.querySelectorAll) return [];
+  const seen = new Set();
+  const terms = [];
+  const els = quill.root.querySelectorAll('u, mark, [style*="underline"], [style*="background-color"]');
+  els.forEach((el) => {
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!txt || txt.length > 80) return;
+    const key = txt.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    terms.push(txt);
+  });
+  return terms;
+}
+
+function renderTermDefinitionsPreview(defs = []) {
+  const box = document.getElementById('structured-preview');
+  if (!box) return;
+  if (!Array.isArray(defs) || !defs.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  const isFr = getLang() === 'fr';
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="card card-sm" style="border-left:4px solid var(--c-accent);background:var(--c-surface);">
+      <div class="row-between mb-2">
+        <strong class="text-sm font-display">${icon('book-open')} ${esc(isFr ? 'Définitions & explications des mots soulignés' : 'Definisyon & eksplikasyon mo souliye yo')} (${defs.length})</strong>
+      </div>
+      <div class="stack-sm">
+        ${defs.map((d) => {
+          const defText = isFr ? (d.definition_fr || d.definition_ht || '') : (d.definition_ht || d.definition_fr || '');
+          const expText = isFr ? (d.explanation_fr || d.explanation_ht || '') : (d.explanation_ht || d.explanation_fr || '');
+          return `
+            <div class="p-2" style="border:1px solid var(--c-border);border-radius:var(--r-md);background:var(--c-card);">
+              <div class="font-bold text-sm" style="color:var(--c-navy);">${esc(d.term || '')}</div>
+              ${defText ? `<div class="text-xs mt-1"><strong>${isFr ? 'Définition :' : 'Definisyon :'}</strong> ${esc(defText)}</div>` : ''}
+              ${expText ? `<div class="text-xs muted mt-1"><strong>${isFr ? 'Explication :' : 'Eksplikasyon :'}</strong> ${esc(expText)}</div>` : ''}
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  icons(box);
+}
+
+/* ------------------------------------------------------------------
    Traitement IA de la note (structuration + harmonisation bilingue)
    ------------------------------------------------------------------ */
 async function runStructureAi(mode = 'bilingual', btnEl = null) {
   let raw = document.getElementById('raw-text').value.trim();
+  const highlightedTerms = extractHighlightedTermsFromQuill();
   if (!raw && quill) {
     raw = htmlToText(quill.root.innerHTML).trim();
   }
@@ -1566,6 +1617,7 @@ async function runStructureAi(mode = 'bilingual', btnEl = null) {
     const chosenLang = document.getElementById('note-lang').value;
     const res = await processNote({
       rawText: raw,
+      highlightedTerms,
       language: chosenLang,
       faculty: profileRef?.faculty_id || 'autre',
       level: profileRef?.level || 'L1',
@@ -1580,7 +1632,9 @@ async function runStructureAi(mode = 'bilingual', btnEl = null) {
       simple_explanation_ht: res.simple_explanation_ht || '',
       exam_qa: Array.isArray(res.exam_qa) ? res.exam_qa : [],
       questions_for_professor: Array.isArray(res.questions_for_professor) ? res.questions_for_professor : [],
+      term_definitions: Array.isArray(res.term_definitions) ? res.term_definitions : [],
     };
+    renderTermDefinitionsPreview(structuredData.term_definitions);
     if (res.title) document.getElementById('note-title').value = res.title;
     if (quill) {
       const htmlToSet = (chosenLang === 'ht' && res.content_html_ht) ? res.content_html_ht : (res.content_html || res.content_html_ht);
