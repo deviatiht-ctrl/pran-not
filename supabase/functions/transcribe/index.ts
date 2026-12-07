@@ -337,6 +337,7 @@ Deno.serve(async (req) => {
     let detectedLang = '';
     let usedProvider = '';
     let groqFailed = false;
+    let lastProviderError = '';
 
     // 1. Passe Groq Whisper (whisper-large-v3 -> repli whisper-large-v3-turbo)
     if (groqKey && groqCfg?.status !== 'disabled') {
@@ -370,6 +371,7 @@ Deno.serve(async (req) => {
           break;
         } catch (err) {
           groqFailed = true;
+          lastProviderError = String((err as Error).message || err).slice(0, 180);
           await auth.admin.from('pran_not_ai_usage').insert({
             user_id: auth.user.id,
             task: 'transcribe',
@@ -444,6 +446,7 @@ Deno.serve(async (req) => {
             // Si le 1er modèle Gemini retourne silence mais qu'un fallback plus robuste existe, essayer le suivant
           }
         } catch (err) {
+          lastProviderError = String((err as Error).message || err).slice(0, 180);
           await auth.admin.from('pran_not_ai_usage').insert({
             user_id: auth.user.id,
             task: 'transcribe',
@@ -459,7 +462,8 @@ Deno.serve(async (req) => {
     }
 
     if (!usedProvider) {
-      return errorResponse('transcribe_failed', 'Erreur de transcription audio.', 502);
+      const detail = lastProviderError ? ` (${lastProviderError})` : '';
+      return errorResponse('transcribe_failed', `Erreur de transcription audio${detail}`, 502);
     }
 
     if (body.noteId) {

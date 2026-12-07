@@ -1448,6 +1448,11 @@ async function transcribeClip(clip, isRetry = false) {
   renderAudioClips();
 
   try {
+    if (!(clip.blob instanceof Blob) || clip.blob.size < 250) {
+      throw new Error(currentLang() === 'fr'
+        ? 'Fichier audio vide ou introuvable (essayez un nouvel enregistrement).'
+        : 'Fichye odyo a vid oswa li pa disponib ankò (eseye fè yon nouvo anrejistreman).');
+    }
     const b64 = await blobToBase64(clip.blob);
     const courseSel = document.getElementById('note-course');
     const courseName = courseSel?.selectedOptions?.[0]?.value ? courseSel.selectedOptions[0].textContent : '';
