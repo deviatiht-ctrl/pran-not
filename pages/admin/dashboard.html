@@ -76,6 +76,29 @@
         </section>
       </div>
 
+      <!-- Trafik & Vizitè Sit la -->
+      <section class="mb-8" id="admin-visits-section">
+        <div class="section-head mb-4">
+          <h2 class="card-title mb-0" id="visits-section-title">Trafik & Vizitè Sit la</h2>
+          <div class="segmented segmented-xs" id="visits-period-toggle">
+            <button type="button" class="btn btn-xs btn-primary" data-period="day" aria-pressed="true">Pa Jou (30 j)</button>
+            <button type="button" class="btn btn-xs btn-ghost" data-period="month" aria-pressed="false">Pa Mwa (12 m)</button>
+          </div>
+        </div>
+        <div class="admin-kpi-grid mb-6" id="visit-kpis">
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+        </div>
+        <section class="card mb-6">
+          <div class="chart-box">
+            <canvas id="admin-chart-visits"></canvas>
+          </div>
+        </section>
+        <div class="grid grid-3" id="visit-breakdowns"></div>
+      </section>
+
       <!-- Santé des fournisseurs IA -->
       <section class="card">
         <div class="section-head mb-4">

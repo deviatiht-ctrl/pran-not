@@ -13,6 +13,7 @@ import { askTutor } from './ai.js';
 import { initOffline, cacheGet, getQueueItems } from './offline.js';
 import { initPwaInstall } from './pwa.js';
 import { startNotificationMonitor, openNotificationsModal } from './notifications.js';
+import { initSiteAnalytics } from './analytics.js';
 
 let currentContext = {
   contextType: 'general',
@@ -298,6 +299,7 @@ export function ensureFooter() {
     <span>Designed by Cvisual</span>
   </div>`;
   document.body.appendChild(f);
+  initSiteAnalytics();
 }
 
 /** Barre de navigation publique (landing). */
