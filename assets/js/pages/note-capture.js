@@ -21,7 +21,8 @@ import { ocrBoard, transcribeAudio, processNote, askTutor, correctRawTextSense, 
 import { enqueue, isDataSaver, cacheGet, cacheSet, cacheDel, isNetworkError } from '../offline.js';
 
 const db = window.db;
-const SEGMENT_ROTATE_SECONDS = 90;
+const SEGMENT_ROTATE_SECONDS = 75;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 let currentMode = 'photo';
 let profileRef = null;
@@ -844,7 +845,10 @@ function renderUncertainItems(uncertainList = []) {
    Pipeline audio avancé pour captation voix professeur en salle
    ------------------------------------------------------------------ */
 function pickAudioMime() {
-  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg']) {
+  const candidates = isIOS
+    ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg']
+    : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
+  for (const m of candidates) {
     if (window.MediaRecorder?.isTypeSupported?.(m)) return m;
   }
   return '';
@@ -957,10 +961,9 @@ async function setupAudioConditioning(stream) {
     analyserNode.connect(zeroSinkNode);
     zeroSinkNode.connect(audioCtx.destination);
 
-    // Profil "Direct" ou mikwofòn ekstèn USB/Wireless (DJI Mic, Rode, etc.) :
-    // Si l'utilisateur a choisi direct ou si le flux provient d'un micro dédié,
-    // enregistrer directement le flux natif pour éviter les artefacts de resynchronisation Web Audio
-    if (audioProfile === 'direct') {
+    // Sur iOS/WebKit ou en mode "Direct", enregistrer directement le flux natif pour éviter
+    // les bugs de createMediaStreamDestination() et la corruption des paquets MP4/AAC
+    if (isIOS || audioProfile === 'direct') {
       source.connect(analyserNode);
       return stream;
     }
@@ -1018,10 +1021,11 @@ function startLiveSpeechPreview(langVal) {
   if (box && prev) {
     box.hidden = false;
     prev.textContent = currentLang() === 'fr'
-      ? 'L\'IA écoute la voix en direct (sauvegarde audio toutes les 90 s)...'
-      : 'IA ap koute vwa a an dirèk (segman odyo chak 90 segonn)...';
+      ? `L'IA enregistre la voix en haute fidélité (transcription auto toutes les ${SEGMENT_ROTATE_SECONDS} s)...`
+      : `IA ap anrejistre vwa a ak gwo presizyon (transkripsyon otomatik chak ${SEGMENT_ROTATE_SECONDS} segonn)...`;
   }
-  if (!SR || !navigator.onLine || !box || !prev) return;
+  // Sur iOS, SpeechRecognition entre en conflit avec MediaRecorder sur AVAudioSession et corrompt l'audio
+  if (isIOS || !SR || !navigator.onLine || !box || !prev) return;
   try {
     speechRecognition = new SR();
     speechRecognition.continuous = true;
@@ -1146,7 +1150,12 @@ function spawnSegmentRecorder(stream, mime) {
     }
   };
 
-  rec.start(500);
+  // Sur iOS Safari, un timeslice court (500ms) fragmente le conteneur MP4 et provoque "Erreur" à la lecture
+  if (isIOS) {
+    rec.start();
+  } else {
+    rec.start(5000);
+  }
   return rec;
 }
 
@@ -1341,6 +1350,9 @@ function stopRecording() {
 function renderAudioClips() {
   const box = document.getElementById('audio-clips-box');
   box.innerHTML = audioChunksBlobs.map((a, i) => {
+    if (a.blob && !a.url) {
+      a.url = URL.createObjectURL(a.blob);
+    }
     const statusBadge = a.status === 'transcribing'
       ? `<span class="badge badge-info"><span class="spinner" style="width:12px;height:12px;"></span><span>${esc(t('capture.audio_transcribing'))}</span></span>`
       : a.status === 'done' && a.transcript
@@ -1364,7 +1376,7 @@ function renderAudioClips() {
             </button>
           </div>
         </div>
-        <audio controls src="${esc(a.url)}" style="width:100%;height:36px;"></audio>
+        ${a.url ? `<audio controls preload="metadata" style="width:100%;height:36px;"><source src="${esc(a.url)}" type="${esc(a.mime || 'audio/mp4')}"></audio>` : ''}
         ${a.transcript ? `<p class="text-xs mt-2 mb-0">${esc(a.transcript)}</p>` : ''}
         ${a.status === 'error' && a.error ? `<p class="text-xs text-error mt-2 mb-0">${esc(a.error)}</p>` : ''}
       </div>`;
@@ -1587,22 +1599,72 @@ async function handleImportFiles(fileList) {
   }
 }
 
+const rawUnderlinedTerms = [];
+
+function renderRawUnderlinedChips() {
+  const box = document.getElementById('raw-underlined-chips');
+  if (!box) return;
+  if (!rawUnderlinedTerms.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = rawUnderlinedTerms.map((term, idx) => `
+    <span class="badge badge-info" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;">
+      <u>${esc(term)}</u>
+      <button type="button" data-remove-raw-term="${idx}" aria-label="Retire" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;font-weight:700;line-height:1;">&times;</button>
+    </span>
+  `).join('');
+  box.querySelectorAll('[data-remove-raw-term]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.removeRawTerm);
+      if (!Number.isNaN(idx)) {
+        rawUnderlinedTerms.splice(idx, 1);
+        renderRawUnderlinedChips();
+      }
+    });
+  });
+}
+
+function addRawUnderlinedTerm(rawTerm) {
+  const clean = String(rawTerm || '').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.length > 80) return false;
+  if (!rawUnderlinedTerms.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+    rawUnderlinedTerms.push(clean);
+    renderRawUnderlinedChips();
+  }
+  return true;
+}
+
 /* ------------------------------------------------------------------
-   Extraction des mots soulignés / surlignés dans l'éditeur Quill
+   Extraction des mots soulignés / surlignés (Texte brut + Quill)
    ------------------------------------------------------------------ */
 function extractHighlightedTermsFromQuill() {
-  if (!quill?.root?.querySelectorAll) return [];
   const seen = new Set();
   const terms = [];
-  const els = quill.root.querySelectorAll('u, mark, [style*="underline"], [style*="background-color"]');
-  els.forEach((el) => {
-    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+  const pushTerm = (raw) => {
+    const txt = String(raw || '').replace(/\s+/g, ' ').trim();
     if (!txt || txt.length > 80) return;
     const key = txt.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
     terms.push(txt);
-  });
+  };
+
+  rawUnderlinedTerms.forEach(pushTerm);
+
+  const rawVal = document.getElementById('raw-text')?.value || '';
+  const markerRe = /(?:==|__)([^=_\n]{2,80}?)(?:==|__)/g;
+  let m;
+  while ((m = markerRe.exec(rawVal)) !== null) {
+    pushTerm(m[1]);
+  }
+
+  if (quill?.root?.querySelectorAll) {
+    const els = quill.root.querySelectorAll('u, mark, [style*="underline"], [style*="background-color"]');
+    els.forEach((el) => pushTerm(el.textContent));
+  }
   return terms;
 }
 
@@ -1724,7 +1786,16 @@ async function runStructureAi(mode = 'bilingual', btnEl = null) {
     }
     saveDraftToStorage();
     const isFr = currentLang() === 'fr';
-    toast(isFr ? 'Note parfaitement structurée en format bilingue avec explications et Q&R !' : 'Nòt la byen estriktire an fòma biling ak tout eksplikasyon ak Q&A!', 'success');
+    if (res.provider === 'local-offline-ai' || res.isOfflineFallback) {
+      toast(
+        isFr
+          ? 'Serveur IA inaccessible : structuration locale basique utilisée. Réessayez avec une bonne connexion.'
+          : 'Sèvè IA a pa reponn : estrikti lokal senp sèlman ki fèt. Eseye ankò lè koneksyon an bon.',
+        'warning',
+      );
+    } else {
+      toast(isFr ? 'Note parfaitement structurée en format bilingue avec explications et Q&R !' : 'Nòt la byen estriktire an fòma biling ak tout eksplikasyon ak Q&A!', 'success');
+    }
   } catch (err) {
     handleError(err);
   } finally {
@@ -2603,6 +2674,29 @@ function initQuickAiModule() {
   document.getElementById('raw-text').addEventListener('input', () => {
     updateRawWordCount();
     syncLiveTutorContext();
+  });
+  document.getElementById('btn-underline-raw-term')?.addEventListener('click', async () => {
+    const rawEl = document.getElementById('raw-text');
+    const isFr = currentLang() === 'fr';
+    let selected = '';
+    if (rawEl && typeof rawEl.selectionStart === 'number' && typeof rawEl.selectionEnd === 'number') {
+      selected = rawEl.value.slice(rawEl.selectionStart, rawEl.selectionEnd).trim();
+    }
+    if (!selected) {
+      selected = (await promptDialog({
+        title: isFr ? 'Souligner un mot ou concept pour l\'IA' : 'Souliye yon mo oswa konsèp pou IA',
+        label: isFr ? 'Mot ou notion à définir et expliquer en détail :' : 'Mo oswa nosyon pou IA a defini epi esplike an detay :',
+        placeholder: isFr ? 'Ex : justice commutative, éthique à Nicomaque...' : 'Egzanp : justice commutative, éthique à Nicomaque...',
+      })) || '';
+    }
+    if (addRawUnderlinedTerm(selected)) {
+      toast(
+        isFr
+          ? `"${selected.trim()}" souligné — l'IA le définira lors de l'analyse.`
+          : `"${selected.trim()}" souliye — IA a ap defini l lè w analize nòt la.`,
+        'success',
+      );
+    }
   });
   document.getElementById('ai-structure-btn').addEventListener('click', (e) => runStructureAi('bilingual', e.currentTarget));
   document.getElementById('btn-structure-bilingual')?.addEventListener('click', (e) => runStructureAi('bilingual', e.currentTarget));

@@ -107,9 +107,9 @@ function filterWhisperSegments(data: Record<string, unknown>): string {
     const noSpeech = typeof seg.no_speech_prob === 'number' ? seg.no_speech_prob : 0;
     const avgLogProb = typeof seg.avg_logprob === 'number' ? seg.avg_logprob : 0;
 
-    // Écarter uniquement les segments franchement silencieux ou hallucinations aléatoires (tolérant pour le créole/micro éloigné)
-    if (noSpeech > 0.92 && avgLogProb < -1.4) continue;
-    if (avgLogProb < -2.45) continue;
+    // Écarter uniquement les segments totalement silencieux (très tolérant pour le créole/micro éloigné)
+    if (noSpeech > 0.98 && avgLogProb < -2.0) continue;
+    if (avgLogProb < -3.0) continue;
 
     const norm = segText.toLowerCase();
     if (norm === prevNorm) {
@@ -149,16 +149,16 @@ async function runGroqWhisper(params: {
   form.append('temperature', '0');
   form.append('response_format', 'verbose_json');
   form.append('prompt', params.prompt.slice(0, 700));
+  // Ne forcer 'fr' que si l'utilisateur a explicitement choisi le français ;
+  // en 'ht' ou 'mix', laisser Whisper auto-détecter pour ne pas tronquer le code-switching français/créole.
   if (params.language === 'fr') {
     form.append('language', 'fr');
-  } else if (params.language === 'ht') {
-    form.append('language', 'ht');
   }
 
   const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${params.apiKey}` },
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(25000),
     body: form,
   });
 
@@ -196,8 +196,8 @@ async function runGeminiAudio(params: {
       : 'Transcris fidèlement en gardant le mélange naturel Créole haïtien / Français du professeur tel que prononcé, tout en corrigeant l’orthographe des termes techniques.';
 
   const silenceRule = params.whisperDraft
-    ? 'Un moteur ASR a déjà détecté des paroles dans cet extrait. Écoute attentivement même si le volume est faible ou si le créole haïtien se mêle au français, corrige l’orthographe et restitue fidèlement toutes les phrases entendues sans rien supprimer.'
-    : 'Écoute très attentivement même les voix faibles ou lointaines. Réponds __SILENCE__ uniquement si l’audio ne contient vraiment aucune parole humaine compréhensible.';
+    ? 'Un moteur ASR a produit un brouillon partiel ci-dessous. ATTENTION : ce brouillon peut être INCOMPLET ou avoir manqué des minutes entières de parole. Écoute L’INTÉGRALITÉ de l’audio du début à la fin (du premier mot jusqu’à la dernière seconde) et transcris TOUT ce que dit le professeur sans te limiter au brouillon.'
+    : 'Écoute très attentivement l’INTÉGRALITÉ de l’audio du début à la fin (y compris les voix faibles ou lointaines). Réponds __SILENCE__ uniquement si l’audio ne contient vraiment aucune parole humaine compréhensible.';
 
   const systemInstruction = [
     'Tu es un transcripteur universitaire haïtien spécialisé dans la prise de notes en amphithéâtre.',
@@ -333,6 +333,7 @@ Deno.serve(async (req) => {
     ].filter(Boolean).join(' ');
 
     let groqText = '';
+    let groqDurationSec = 0;
     let detectedLang = '';
     let usedProvider = '';
     let groqFailed = false;
@@ -353,6 +354,7 @@ Deno.serve(async (req) => {
             prompt: whisperPrompt,
           });
           groqText = res.text;
+          groqDurationSec = res.durationSec || 0;
           detectedLang = res.detectedLang;
           usedProvider = `groq:${m}`;
           await auth.admin.from('pran_not_ai_usage').insert({
@@ -389,10 +391,13 @@ Deno.serve(async (req) => {
     // - soit en secours complet si Groq a échoué / retourné vide sur un vrai extrait audio
     let finalText = groqText;
     let refined = false;
+    // Si Groq a renvoyé un texte trop court pour la durée audio (ex: 3 phrases sur 2 minutes),
+    // ne pas ancrer Gemini sur ce brouillon incomplet : laisser Gemini écouter tout l'audio à neuf.
+    const isSuspiciouslyShort = groqDurationSec > 25 && groqText.trim().length < Math.min(350, groqDurationSec * 4);
     const shouldCallGemini = Boolean(geminiKey)
       && geminiCfg?.status !== 'disabled'
       && bytes.byteLength <= MAX_GEMINI_AUDIO_BYTES
-      && (groqFailed || !groqText || groqText.trim().length < 8 || mode === 'detailed');
+      && (groqFailed || !groqText || groqText.trim().length < 8 || isSuspiciouslyShort || mode === 'detailed');
 
     if (shouldCallGemini) {
       const gemModels = mode === 'detailed'
@@ -410,7 +415,7 @@ Deno.serve(async (req) => {
             courseName,
             faculty,
             previousContext,
-            whisperDraft: groqText,
+            whisperDraft: isSuspiciouslyShort ? '' : groqText,
           });
           await auth.admin.from('pran_not_ai_usage').insert({
             user_id: auth.user.id,

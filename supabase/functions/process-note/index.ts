@@ -20,6 +20,9 @@ Deno.serve(async (req) => {
     const level = body.level || auth.profile?.level || 'L1';
     const language = body.language || auth.profile?.language || 'ht';
     const mode = String(body.mode || 'standard'); // 'standard' | 'harmonize_ht' | 'harmonize_fr'
+    const highlightedTerms = Array.isArray(body.highlightedTerms)
+      ? body.highlightedTerms.map((t: unknown) => String(t || '').trim()).filter(Boolean).slice(0, 20)
+      : [];
 
     // Charger les cours de l'étudiant si non fournis pour suggérer le rattachement
     let courses = Array.isArray(body.courses) ? body.courses : [];
@@ -109,9 +112,18 @@ Retourne STRICTEMENT ce JSON :
       "hint": "Élément clé à écouter dans l'explication du professeur"
     }
   ],
+  "term_definitions": [
+    {
+      "term": "Mot ou concept souligné par l'étudiant",
+      "definition_fr": "Définition académique précise en français",
+      "explanation_fr": "Explication détaillée avec exemple concret et contexte du cours en français",
+      "definition_ht": "Definisyon klè ak presi an Kreyòl Ayisyen",
+      "explanation_ht": "Eksplikasyon detaye ak egzanp konkrè an Kreyòl Ayisyen"
+    }
+  ],
   "suggested_course_id": "uuid du cours le plus pertinent parmi les cours existants, ou null"
 }
-
+${highlightedTerms.length ? `\nMOTS / CONCEPTS SOULIGNÉS PAR L'ÉTUDIANT (À DÉFINIR ET APPROFONDIR OBLIGATOIREMENT DANS "term_definitions") : ${highlightedTerms.join(', ')}\n` : ''}
 Texte brut de cours à traiter :
 ${rawText.slice(0, 22000)}`;
 
@@ -122,6 +134,7 @@ ${rawText.slice(0, 22000)}`;
       language,
       prompt,
       expectJson: true,
+      maxTokens: 8192,
       cacheKeyPayload: { rawText: rawText.slice(0, 22000), mode, language },
     });
 

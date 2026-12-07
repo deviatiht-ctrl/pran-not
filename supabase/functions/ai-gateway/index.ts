@@ -33,6 +33,23 @@ Question : ${payload.question || ''}
 Réponse attendue : ${payload.expectedAnswer || ''}
 Réponse de l'étudiant : ${payload.studentAnswer || '(vide)'}
 Barème max : ${Number(payload.maxPoints || 2)}`;
+    } else if (task === 'correct_text') {
+      expectJson = false;
+      const isHt = language === 'ht';
+      prompt = `Tu es le correcteur et clarificateur académique en temps réel de Pran Nòt en Haïti.
+Le texte brut ci-dessous provient d'une prise de notes rapide ou d'une transcription audio en amphithéâtre (créole haïtien et/ou français). Il peut comporter des mots coupés, des contresens phonétiques, des répétitions orales ou des phrases incomplètes.
+
+TA MISSION :
+1. Analyse l'INTÉGRALITÉ du texte brut ci-dessous du début à la fin sans rien omettre.
+2. Rétablis la fluidité, la ponctuation, la syntaxe, la cohérence et le sens logique de chaque phrase.
+3. Corrige les fautes de frappe et les transcriptions phonétiques erronées en restituant les termes techniques exacts (droit, philosophie, médecine, sciences, économie, ingénierie).
+4. Préserve scrupuleusement 100% des faits, noms de personnes (auteurs, philosophes, juristes), dates, lois et concepts mentionnés.
+5. Reste fidèle aux paroles originales sans faire de résumé abstrait : restitue le texte complet clarifié, fluide et lisible.
+6. Rédige le résultat en ${isHt ? 'Kreyòl Ayisyen klè' : 'Français soigné et clair'}.
+7. Renvoie UNIQUEMENT le texte corrigé, sans introduction ni commentaire.
+
+Texte brut :
+${String(payload.rawText || '').slice(0, 20000)}`;
     } else if (task === 'explain') {
       expectJson = false;
       const modeHint = payload.mode === 'child'
@@ -53,6 +70,7 @@ Barème max : ${Number(payload.maxPoints || 2)}`;
       language,
       prompt,
       expectJson,
+      maxTokens: task === 'correct_text' ? 6144 : undefined,
       cacheKeyPayload: payload,
       imagesBase64: Array.isArray(body.imagesBase64) ? body.imagesBase64 : undefined,
     });

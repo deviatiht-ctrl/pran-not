@@ -386,6 +386,8 @@
     "note_title_label": "Titre de la note",
     "note_title_ph": "Ex : Cycle cardiaque et bruits B1/B2",
     "structured_content_label": "Contenu structuré",
+    "underline_raw_btn": "Souligner pour l'IA",
+    "underline_hint": "Conseil : Soulignez (U) ou marquez tout mot que vous ne comprenez pas — l'IA le définira et l'expliquera automatiquement lors de l'analyse.",
     "syllabus_unit_label": "Chapitre du syllabus / Unité",
     "note_lang_label": "Langue de la note",
     "lang_mix": "Créole + Français (mélange)",

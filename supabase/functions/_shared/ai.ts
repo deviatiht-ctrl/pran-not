@@ -280,13 +280,13 @@ async function callGemini(
 
       const generationConfig: Record<string, unknown> = {
         temperature: req.temperature ?? 0.35,
-        maxOutputTokens: req.maxTokens ?? 4096,
+        maxOutputTokens: req.maxTokens ?? 8192,
       };
       if (req.expectJson) {
         generationConfig.responseMimeType = 'application/json';
       }
-      // Pour les tâches interactives rapides (tuteur, clarifikasyon, repons dirèk), désactiver le temps de pensée étendu pour répondre à la seconde
-      if (req.task === 'tutor' || req.task === 'clarify' || req.task === 'quick_ai' || req.task === 'grade_answer') {
+      // Désactiver le temps de pensée étendu sur les tâches interactives ou JSON structuré pour éviter les timeouts
+      if (['tutor', 'clarify', 'quick_ai', 'grade_answer', 'correct_text', 'process_note'].includes(req.task)) {
         generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
@@ -519,19 +519,28 @@ RÈGLE STRICTE DE NON-BIAIS : N'oriente JAMAIS tes réponses vers le droit ou la
   ].filter(Boolean).join('\n\n');
 
   // 4. Lister les fournisseurs éligibles triés par priorité
-  const { data: providers } = await admin
+  let { data: providers } = await admin
     .from('pran_not_ai_providers')
     .select('*')
     .contains('tasks', [req.task])
     .neq('status', 'disabled')
     .order('priority', { ascending: true });
 
+  // Repli si la tâche (ex: correct_text) n'est pas encore listée dans la colonne tasks
+  if (!providers?.length) {
+    const fallbackRes = await admin
+      .from('pran_not_ai_providers')
+      .select('*')
+      .neq('status', 'disabled')
+      .order('priority', { ascending: true });
+    providers = fallbackRes.data;
+  }
+
   const needsVision = Boolean(req.imagesBase64?.length);
   const candidates = (providers || []).filter((p) => {
     const key = getApiKey(p.id);
     if (!key) return false;
     if (needsVision && !p.model_vision) return false;
-    if (p.quota_date === todayIso && p.status === 'exhausted') return false;
     if (p.quota_date === todayIso && p.used_today >= p.daily_quota) return false;
     return true;
   });
@@ -625,7 +634,7 @@ RÈGLE STRICTE DE NON-BIAIS : N'oriente JAMAIS tes réponses vers le droit ou la
 
       await admin.from('pran_not_ai_providers').update({
         quota_date: todayIso,
-        status: status === 429 ? 'exhausted' : 'active',
+        status: 'active',
         last_error: String(lastError.message).slice(0, 300),
         last_error_at: new Date().toISOString(),
       }).eq('id', p.id);

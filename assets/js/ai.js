@@ -27,24 +27,38 @@ export async function callEdge(fnName, body = {}) {
   }
   const db = window.db;
   const { data } = await db.auth.getSession();
-  const token = data?.session?.access_token;
+  let token = data?.session?.access_token;
+  if (!token) {
+    const refreshed = await db.auth.refreshSession().catch(() => null);
+    token = refreshed?.data?.session?.access_token;
+  }
   if (!token) {
     throw new AiError('not_authenticated', t('errors.session_expired'), 401);
   }
 
-  let res;
-  try {
-    res = await fetch(`${FUNCTIONS_URL}/${fnName}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        apikey: SUPABASE_ANON_KEY,
-      },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new AiError('network', t('errors.network'), 0);
+  const sendReq = async (bearerToken) => {
+    try {
+      return await fetch(`${FUNCTIONS_URL}/${fnName}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${bearerToken}`,
+          apikey: SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new AiError('network', t('errors.network'), 0);
+    }
+  };
+
+  let res = await sendReq(token);
+  if (res.status === 401) {
+    const refreshed = await db.auth.refreshSession().catch(() => null);
+    const nextToken = refreshed?.data?.session?.access_token;
+    if (nextToken && nextToken !== token) {
+      res = await sendReq(nextToken);
+    }
   }
 
   let json = null;
@@ -434,6 +448,7 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
   // sauf si l'étudiant a expressément sélectionné le créole ('ht'). Les explications créoles sont accessibles via le bouton d'explication.
   const chosenLang = language === 'ht' ? 'ht' : 'fr';
   const cleanHighlighted = Array.isArray(highlightedTerms) ? highlightedTerms.filter(Boolean) : [];
+  let lastError = null;
   try {
     const res = await callEdge('process-note', {
       rawText,
@@ -449,7 +464,11 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
       return await finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chosenLang);
     }
   } catch (err) {
-    console.warn('[ai] process-note edge function failed, activating deep academic fallback via askTutor:', err);
+    lastError = err;
+    console.warn('[ai] process-note edge function failed, activating deep academic fallback via tutor edge:', err);
+    if (err?.code === 'not_authenticated' || err?.code === 'quota_exceeded') {
+      throw err;
+    }
   }
 
   // Repli robuste vers l'IA tuteur en direct pour structuration pédagogique approfondie bilingue
@@ -530,7 +549,7 @@ ${cleanHighlighted.length ? `\nMOTS SOULIGNÉS PAR L'ÉTUDIANT À DÉFINIR ET EX
 Texte brut du cours :
 ${String(rawText || '').slice(0, 24000)}`;
 
-    const tutorRes = await askTutor({
+    const tutorRes = await callEdge('tutor', {
       message: fallbackPrompt,
       mode: 'simple',
       scope: 'global',
@@ -538,6 +557,7 @@ ${String(rawText || '').slice(0, 24000)}`;
       faculty: faculty || 'autre',
       level: level || 'L1',
       language: chosenLang,
+      saveHistory: false,
     });
 
     const reply = tutorRes?.reply || '';
@@ -571,16 +591,22 @@ ${String(rawText || '').slice(0, 24000)}`;
       return { ok: true, ...parsed, provider: tutorRes?.provider || 'gemini-fallback' };
     }
   } catch (fallbackErr) {
-    console.warn('[ai] askTutor note processing fallback failed:', fallbackErr);
+    lastError = fallbackErr;
+    console.warn('[ai] tutor edge note processing fallback failed:', fallbackErr);
   }
 
-  // Dernier recours : structuration locale bilingue intelligente d'élite (fonctionne 100% hors-ligne)
-  return createClientFallbackStructuredNote({
+  // Dernier recours : structuration locale bilingue (signalée comme repli hors-ligne)
+  const localNote = createClientFallbackStructuredNote({
     rawText,
     faculty,
     level,
     courses,
   });
+  return {
+    ...localNote,
+    isOfflineFallback: true,
+    fallbackReason: lastError?.userMessage || lastError?.message || '',
+  };
 }
 
 /**
@@ -706,48 +732,73 @@ export async function correctRawTextSense({ rawText, language = 'fr', faculty, l
   const safeText = String(rawText || '').trim();
   if (!safeText) return { ok: false, message: 'Texte vide' };
 
+  const isHt = language === 'ht';
+  const targetLang = isHt ? 'ht' : 'fr';
+  let lastErr = null;
+
+  // 1. Route dédiée via ai-gateway (task: correct_text)
   try {
-    const isHt = language === 'ht';
+    const gwRes = await aiGateway({
+      task: 'correct_text',
+      faculty: faculty || 'general',
+      level: level || 'L1',
+      language: targetLang,
+      payload: { rawText: safeText.slice(0, 20000) },
+    });
+    const corrected = String(gwRes?.result?.text || gwRes?.text || '').trim();
+    if (corrected && gwRes?.provider !== 'local-offline-ai') {
+      return { ok: true, correctedText: corrected, provider: gwRes?.provider || 'ai-gateway' };
+    }
+  } catch (err) {
+    lastErr = err;
+    console.warn('[ai] correctRawTextSense ai-gateway failed, trying tutor edge:', err);
+    if (err?.code === 'not_authenticated' || err?.code === 'quota_exceeded') {
+      throw err;
+    }
+  }
+
+  // 2. Repli direct sur la Edge Function tutor (sans jamais passer par offlineSmartTutor)
+  try {
     const prompt = `Tu es le correcteur et clarificateur académique en temps réel de Pran Nòt en Haïti.
-Un étudiant est en train de prendre des notes ou d'enregistrer son cours en amphithéâtre.
-Le texte brut ci-dessous provient de frappes rapides ou d'une transcription audio (créole haïtien et/ou français). Il peut comporter des mots coupés, des contresens phonétiques, des phrases incomplètes ou des transitions manquantes.
+Le texte brut ci-dessous provient de frappes rapides ou d'une transcription audio en amphithéâtre (créole haïtien et/ou français). Il peut comporter des mots coupés, des contresens phonétiques, des phrases incomplètes ou des transitions manquantes.
 
 TA MISSION :
-1. Analyse minutieusement le texte brut ci-dessous.
+1. Analyse minutieusement l'INTÉGRALITÉ du texte brut ci-dessous.
 2. Rétablis la fluidité, la cohérence et le sens logique de chaque phrase.
-3. Corrige les fautes de frappe et les transcriptions phonétiques erronées (restitue les termes techniques exacts en droit, médecine, sciences, économie ou ingénierie).
+3. Corrige les fautes de frappe et les transcriptions phonétiques erronées (restitue les termes techniques exacts en droit, philosophie, médecine, sciences, économie ou ingénierie).
 4. Préserve scrupuleusement 100% des faits, noms de personnes, dates, lois et concepts mentionnés par le professeur.
 5. Reste au plus près des paroles originales sans faire de résumé abstrait : c'est le texte brut de l'étudiant clarifié, rendu parfaitement fluide, lisible et logique.
 6. Rédige le résultat en ${isHt ? 'Kreyòl Ayisyen klè' : 'Français soigné et clair'}.
+7. Renvoie UNIQUEMENT le texte corrigé, sans introduction.
 
 Texte brut :
 ${safeText.slice(0, 16000)}`;
 
-    const res = await askTutor({
+    const res = await callEdge('tutor', {
       message: prompt,
       mode: 'simple',
       scope: 'global',
       contextType: 'general',
-      faculty,
-      level,
-      language: isHt ? 'ht' : 'fr',
+      faculty: faculty || 'general',
+      level: level || 'L1',
+      language: targetLang,
+      saveHistory: false,
     });
 
-    const corrected = (res?.reply || '').trim();
-    if (corrected) {
+    const corrected = String(res?.reply || res?.text || '').trim();
+    if (corrected && res?.provider !== 'local-offline-ai') {
       return { ok: true, correctedText: corrected, provider: res?.provider || 'ai' };
     }
   } catch (err) {
-    console.warn('[ai] correctRawTextSense failed:', err);
+    lastErr = err;
+    console.warn('[ai] correctRawTextSense tutor edge failed:', err);
   }
 
-  // Repli local en cas d'absence de réseau
   return {
-    ok: true,
-    correctedText: safeText
-      .replace(/\s{2,}/g, ' ')
-      .replace(/([.!?])\s*([a-zàéèêëîïôöùûüç])/g, (_, p, c) => `${p} ${c.toUpperCase()}`),
-    provider: 'local',
+    ok: false,
+    message: lastErr?.userMessage || lastErr?.message || (isHt
+      ? 'Sèvè IA a pa disponib pou kounye a. Tcheke koneksyon w epi eseye ankò.'
+      : 'Le serveur IA est temporairement inaccessible. Vérifiez votre connexion et réessayez.'),
   };
 }
 
