@@ -7,7 +7,7 @@
    - Déclenchement synchronisation Background Sync
    ===================================================================== */
 
-const CACHE_NAME = 'prannot-shell-v50';
+const CACHE_NAME = 'prannot-shell-v51';
 const PRECACHE_LOCAL = [
   './',
   './index.html',
@@ -27,8 +27,8 @@ const PRECACHE_LOCAL = [
   './assets/css/mobile-nav.css',
   './assets/css/components.css',
   './assets/css/admin.css',
-  './assets/i18n/ht.json?v=20261207a',
-  './assets/i18n/fr.json?v=20261207a',
+  './assets/i18n/ht.json?v=20261207b',
+  './assets/i18n/fr.json?v=20261207b',
   './assets/js/supabase.js',
   './assets/js/theme.js',
   './assets/js/auth.js',
@@ -196,10 +196,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Fichiers locaux (.css, .js, .json, .png, .svg, .webmanifest) : Cache-First + Stale-While-Revalidate
+  // 2. Fichiers locaux :
+  //    - .js / .json en ligne -> Network-First (1.5s max) pour recevoir les mises à jour PWA iOS sans supprimer l'app
+  //    - .css / images / autres -> Cache-First + Stale-While-Revalidate
   if (url.origin === self.location.origin) {
+    const isCodeOrLang = url.pathname.endsWith('.js') || url.pathname.endsWith('.json');
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
+
+      if (isCodeOrLang && isOnline()) {
+        try {
+          const netRes = await fetchWithTimeout(req.url, { cache: 'no-cache' }, 1500);
+          if (netRes && netRes.ok) {
+            event.waitUntil(cache.put(req, netRes.clone()));
+            return netRes;
+          }
+        } catch {
+          /* Réseau lent/indisponible -> repli cache ci-dessous */
+        }
+      }
+
       const cached = (await cache.match(req))
         || (await cache.match(req, { ignoreSearch: true }))
         || (await cache.match(url.pathname));
