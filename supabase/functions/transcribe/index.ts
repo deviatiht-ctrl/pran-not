@@ -202,6 +202,7 @@ async function runGeminiAudio(params: {
   const systemInstruction = [
     'Tu es un transcripteur universitaire haïtien spécialisé dans la prise de notes en amphithéâtre.',
     'Le professeur parle en Kreyòl ayisyen, en Français ou dans un mélange naturel des deux.',
+    'KREYÒL AYISYEN + FRANSÈ : PIGA OU TRADUI KREYÒL LA AN FRANSÈ ! Lè pwofesè a pale Kreyòl ayisyen (egzanp : "gade byen", "paske", "sa vle di", "men kijan", "nan peyi a"), ekri l an Kreyòl ayisyen egzak (òtograf ofisyèl). Lè l pale Fransè, ekri l an Fransè. Pa janm transfòme pawòl Kreyòl an Fransè.',
     'PRIORITÉ ABSOLUE : ISOLE LA VOIX DU PROFESSEUR. Ignore les chuchotements, rires, froissements de papier et bavardages parasites des étudiants en arrière-plan. Si un étudiant pose une question audible au professeur, indique sobrement "[Kesyon] ..." puis transcris la réponse du professeur.',
     langGuide,
     'RÈGLE STRICTE DE FIDÉLITÉ : transcris fidèlement ce qui est prononcé dans l’audio sans déformer les propos.',
@@ -338,9 +339,69 @@ Deno.serve(async (req) => {
     let usedProvider = '';
     let groqFailed = false;
     let lastProviderError = '';
+    let finalText = '';
+    let refined = false;
+    let geminiDirectTried = false;
 
-    // 1. Passe Groq Whisper (whisper-large-v3 -> repli whisper-large-v3-turbo)
-    if (groqKey && groqCfg?.status !== 'disabled') {
+    // 1. En mode "detailed" (par défaut), faire écouter l'audio DIRECTEMENT à Gemini Audio d'abord
+    // (sans brouillon Whisper qui traduit/déforme le Kreyòl ayisyen en faux français).
+    const canUseGemini = Boolean(geminiKey)
+      && geminiCfg?.status !== 'disabled'
+      && bytes.byteLength <= MAX_GEMINI_AUDIO_BYTES;
+
+    if (mode === 'detailed' && canUseGemini) {
+      geminiDirectTried = true;
+      const gemModels = Array.from(new Set(['gemini-2.5-flash', geminiModelPrimary]));
+      for (const gm of gemModels) {
+        const started = Date.now();
+        try {
+          const gRes = await runGeminiAudio({
+            apiKey: geminiKey,
+            model: gm,
+            audioBase64,
+            geminiMime,
+            language,
+            courseName,
+            faculty,
+            previousContext,
+            whisperDraft: '',
+          });
+          await auth.admin.from('pran_not_ai_usage').insert({
+            user_id: auth.user.id,
+            task: 'transcribe',
+            provider: 'gemini',
+            model: gm,
+            tokens_in: gRes.tokensIn,
+            tokens_out: gRes.tokensOut,
+            cached: false,
+            success: true,
+            latency_ms: Date.now() - started,
+          });
+          if (gRes.text) {
+            finalText = gRes.text;
+            usedProvider = `gemini:${gm}`;
+            break;
+          } else {
+            usedProvider = `gemini:${gm}`;
+          }
+        } catch (err) {
+          lastProviderError = String((err as Error).message || err).slice(0, 180);
+          await auth.admin.from('pran_not_ai_usage').insert({
+            user_id: auth.user.id,
+            task: 'transcribe',
+            provider: 'gemini',
+            model: gm,
+            cached: false,
+            success: false,
+            error: String((err as Error).message || err).slice(0, 300),
+            latency_ms: Date.now() - started,
+          });
+        }
+      }
+    }
+
+    // 2. Passe Groq Whisper : en mode "fast", si audio > 14 Mo, ou en secours si Gemini Audio n'a rien renvoyé
+    if (!finalText && groqKey && groqCfg?.status !== 'disabled') {
       const modelsToTry = Array.from(new Set([groqModelPrimary, 'whisper-large-v3-turbo']));
       for (const m of modelsToTry) {
         const started = Date.now();
@@ -357,7 +418,12 @@ Deno.serve(async (req) => {
           groqText = res.text;
           groqDurationSec = res.durationSec || 0;
           detectedLang = res.detectedLang;
-          usedProvider = `groq:${m}`;
+          if (groqText) {
+            finalText = groqText;
+            usedProvider = `groq:${m}`;
+          } else {
+            usedProvider = usedProvider || `groq:${m}`;
+          }
           await auth.admin.from('pran_not_ai_usage').insert({
             user_id: auth.user.id,
             task: 'transcribe',
@@ -384,27 +450,17 @@ Deno.serve(async (req) => {
           });
         }
       }
-    } else {
+    } else if (!finalText) {
       groqFailed = true;
     }
 
-    // 2. Passe Gemini Audio multimodal :
-    // - soit en raffinement précis ("detailed") si l'audio <= 14 MB
-    // - soit en secours complet si Groq a échoué / retourné vide sur un vrai extrait audio
-    let finalText = groqText;
-    let refined = false;
-    // Si Groq a renvoyé un texte trop court pour la durée audio (ex: 3 phrases sur 2 minutes),
-    // ne pas ancrer Gemini sur ce brouillon incomplet : laisser Gemini écouter tout l'audio à neuf.
+    // 3. Si mode "fast" et Groq a échoué/renvoyé trop court, repli Gemini Audio
     const isSuspiciouslyShort = groqDurationSec > 25 && groqText.trim().length < Math.min(350, groqDurationSec * 4);
-    const shouldCallGemini = Boolean(geminiKey)
-      && geminiCfg?.status !== 'disabled'
-      && bytes.byteLength <= MAX_GEMINI_AUDIO_BYTES
-      && (groqFailed || !groqText || groqText.trim().length < 8 || isSuspiciouslyShort || mode === 'detailed');
+    const shouldCallGeminiFallback = !geminiDirectTried && canUseGemini
+      && (groqFailed || !groqText || groqText.trim().length < 8 || isSuspiciouslyShort);
 
-    if (shouldCallGemini) {
-      const gemModels = mode === 'detailed'
-        ? Array.from(new Set(['gemini-2.5-flash', geminiModelPrimary]))
-        : Array.from(new Set([geminiModelPrimary, 'gemini-2.5-flash']));
+    if (shouldCallGeminiFallback) {
+      const gemModels = Array.from(new Set([geminiModelPrimary, 'gemini-2.5-flash']));
       for (const gm of gemModels) {
         const started = Date.now();
         try {
@@ -436,14 +492,12 @@ Deno.serve(async (req) => {
             usedProvider = groqText ? `${usedProvider}+gemini:${gm}` : `gemini:${gm}`;
             break;
           } else if (groqText) {
-            // Ne jamais effacer un brouillon Groq valide si Gemini renvoie __SILENCE__
             finalText = groqText;
             refined = false;
             usedProvider = usedProvider || `groq:${groqModelPrimary}`;
             break;
           } else {
             usedProvider = usedProvider || `gemini:${gm}`;
-            // Si le 1er modèle Gemini retourne silence mais qu'un fallback plus robuste existe, essayer le suivant
           }
         } catch (err) {
           lastProviderError = String((err as Error).message || err).slice(0, 180);
