@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Pran Nòt",
   "short_name": "Pran Nòt",
-  "description": "Konpayon etid entèlijan pou etidyan inivèsitè ayisyen — Nòt, bibliyotèk, kat memwa, tès, devwa ak titè IA.",
+  "description": "Konpayon etid entèlijan pou tout etidyan inivèsitè — Nòt, bibliyotèk, kat memwa, tès, devwa ak titè IA.",
   "start_url": "./pages/dashboard.html",
   "scope": "./",
   "display": "standalone",
