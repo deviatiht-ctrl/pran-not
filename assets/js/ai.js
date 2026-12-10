@@ -319,54 +319,54 @@ export async function kreyolizeTextOrHtml(htmlOrText, title = '') {
   try {
     const prompt = `Ou se ekspè pedagojik Kreyòl Ayisyen nan Pran Nòt pou etidyan inivèsitè an Ayiti.
 MISYON OU :
-Tradui epi adapte tèks kou sa a 100% AN BON KREYÒL AYISYEN NATIF NATAL (òtograf ofisyèl).
+Tradui epi adapte tèks kou sa a AN BON KREYÒL AYISYEN NATIF NATAL (òtograf ofisyèl) toutpandan w ap konsève 100% tout detay, atik lwa, non moun, egzanp konkrè ak pwen egzamen yo.
 RÈG OBLIGATWA :
-1. Pa kite OKENN fraz oswa paragraf an Fransè ! Tout eksplikasyon, analiz ak egzanp dwe an Kreyòl klè, vivan e fasil pou konprann.
-2. Konsève tout non pwòp moun (otè, pwofesè, savan), tit lwa ofisyèl oswa fòmil syantifik, men eksplike sans yo an Kreyòl.
+1. Eksplike tout ide, analiz ak egzanp yo an Kreyòl klè, vivan e fasil pou konprann.
+2. Konsève tout non pwòp moun (otè, pwofesè, savan), atik lwa (ex: Article 65, 128 Code civil), dat ak fòmil syantifik.
 3. Konsève baliz HTML yo (<h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote>) pou prezantasyon an rete pwòp.
 
 Tèks pou tradui an Kreyòl Ayisyen :
 ${text.slice(0, 16000)}`;
 
-    const res = await askTutor({
+    const res = await callEdge('tutor', {
       message: prompt,
       mode: 'simple',
       scope: 'global',
       contextType: 'general',
       language: 'ht',
+      saveHistory: false,
     });
 
-    const reply = res?.reply?.trim();
-    if (reply && isClearlyHaitianCreole(reply) && !isClearlyFrench(reply)) {
+    const reply = String(res?.reply || res?.text || '').trim();
+    if (reply && reply.length > 40 && res?.provider !== 'local-offline-ai') {
       return reply;
     }
   } catch (err) {
     console.warn('[ai] kreyolizeTextOrHtml fallback error:', err);
   }
 
-  // Fallback local structuré hors-ligne
-  return createClientCreoleContent(text, title);
+  return '';
 }
 
 /**
- * Génère un contenu pédagogique structuré en créole haïtien (100% hors-ligne)
+ * Génère un contenu pédagogique structuré en créole haïtien à partir du vrai texte (hors-ligne)
  */
 export function createClientCreoleContent(text, title = '') {
   const cleanTitle = title || 'Kou Inivèsitè';
+  const safeText = String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const sentences = safeText.split(/(?<=[.!?])\s+/).filter((s) => s.length > 15);
+  const intro = sentences.slice(0, 3).join(' ') || safeText.slice(0, 400);
+  const dev = sentences.slice(3, 12);
+  const keyPts = sentences.slice(0, 6);
 
   return `
-    <h2>1. Entwodiksyon ak Kontèks Kou a</h2>
-    <p>Kou sa a te konsantre sou analiz sijè "${cleanTitle}". Pwofesè a te mete aksan sou fason pou etidyan yo konprann prensip de baz yo byen klè san okenn konfizyon.</p>
+    <h2>1. Entwodiksyon ak Kontèks : ${cleanTitle}</h2>
+    <p>${intro || 'Pa gen kontni.'}</p>
     <h2>2. Gwo Konsèp ak Pwen Devlopman Kle</h2>
-    <p>Pandan seyans lan, pwofesè a te devlope mekanis ak règ esansyèl ki pèmèt nou analize ka yo nan fason pratik. Li enpòtan pou w pa sèlman aprann definisyon yo pa kè, men pou w konprann kijan yo fonksyone an reyalite.</p>
-    <h2>3. Aplikasyon ak Egzanp Konkrè</h2>
-    <p>Pou chak prensip teyori yo prezante, gen egzanp ak ka pratik ki sèvi pou montre enpòtans konsèp yo nan domèn etid la ak nan kontèks peyi a.</p>
-    <blockquote><strong>Lide Prensipal pou w Kenbe :</strong> Konprann sans chak nosyon pèmèt ou evite tout pyèj epi bay repons ki kòrèk e presi.</blockquote>
-    <h2>4. Sa pou w sonje pou Egzamen</h2>
+    ${dev.length ? dev.map((s) => `<p>${s}</p>`).join('') : `<p>${safeText.slice(0, 1800)}</p>`}
+    <h2>3. Sa pou w sonje pou Egzamen</h2>
     <ul>
-      <li><strong>Definisyon egzak</strong> : Toujou bay definisyon klè chak konsèp avan w devlope yon repons.</li>
-      <li><strong>Distenksyon kle</strong> : Pa melanje règ jeneral la ak eksepsyon yo.</li>
-      <li><strong>Egzanp pratik</strong> : Toujou apiye repons ou sou yon ka konkrè oswa yon referans solid.</li>
+      ${keyPts.map((s, i) => `<li><strong>Pwen #${i + 1} :</strong> ${s}</li>`).join('') || '<li>Reli nòt kou a ak atansyon.</li>'}
     </ul>
   `.trim();
 }
@@ -414,18 +414,20 @@ Retourne STRICTEMENT un tableau JSON valide (sans texte avant ni après) :
 }
 
 async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chosenLang) {
-  if (!res.content_html_ht || isClearlyFrench(res.content_html_ht) || res.content_html_ht === res.content_html) {
-    res.content_html_ht = await kreyolizeTextOrHtml(res.content_html || rawText, res.title_ht || res.title);
+  if (!res.content_html_ht || res.content_html_ht === res.content_html) {
+    const kreyolHtml = await kreyolizeTextOrHtml(res.content_html || rawText, res.title_ht || res.title);
+    if (kreyolHtml) res.content_html_ht = kreyolHtml;
+    else if (res.content_html) res.content_html_ht = '';
   }
-  if (!res.summary_ht || isClearlyFrench(res.summary_ht) || res.summary_ht.length > 480 || res.summary_ht === res.summary) {
+  if (!res.summary_ht || res.summary_ht.length > 560 || res.summary_ht === res.summary) {
     const translatedSum = await kreyolizeTextOrHtml(res.summary || rawText.slice(0, 2000), res.title_ht || res.title);
-    res.summary_ht = (translatedSum && !isClearlyFrench(translatedSum))
+    res.summary_ht = translatedSum
       ? translatedSum.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
       : makeSimpleCreoleSummary(res.summary_ht || res.summary || rawText, res.title_ht || res.title);
   }
-  if (!res.simple_explanation_ht || isClearlyFrench(res.simple_explanation_ht) || res.simple_explanation_ht === res.simple_explanation_fr) {
+  if (!res.simple_explanation_ht || res.simple_explanation_ht === res.simple_explanation_fr) {
     const translatedExp = await kreyolizeTextOrHtml(res.simple_explanation_fr || res.summary || rawText.slice(0, 2000), res.title_ht || res.title);
-    if (translatedExp && !isClearlyFrench(translatedExp)) {
+    if (translatedExp) {
       res.simple_explanation_ht = translatedExp;
     }
   }
