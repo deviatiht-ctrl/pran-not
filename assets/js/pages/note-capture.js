@@ -49,12 +49,18 @@ let transcribePrecision = 'detailed'; // 'detailed' | 'fast'
 let micGainMultiplier = 2.0;
 
 let isRecordingSession = false;
+let isRecordingPaused = false;
+let usePcmRecorder = false;
 let rawMicStream = null;
 let recordStream = null;
 let audioCtx = null;
 let gainNode = null;
 let analyserNode = null;
 let zeroSinkNode = null;
+let pcmProcessorNode = null;
+let pcmSegmentBuffers = [];
+let pcmSegmentSamples = 0;
+let pcmSegmentPeak = 0;
 let mediaRecorder = null;
 let speechRecognition = null;
 let liveSpeechBuffer = '';
@@ -67,6 +73,8 @@ let meterRafId = null;
 let wakeLockRef = null;
 let transcribeQueue = Promise.resolve();
 let onStopHardwareCleanup = null;
+
+const TARGET_PCM_RATE = 16000;
 
 function mimeToExt(mime = '') {
   const clean = String(mime || '').toLowerCase();
@@ -943,8 +951,125 @@ function startLiveMeter() {
   meterRafId = requestAnimationFrame(tick);
 }
 
+function downsampleFloatToInt16(float32, inputRate, targetRate) {
+  if (!float32 || !float32.length) return { pcm: new Int16Array(0), peak: 0 };
+  const ratio = inputRate / targetRate;
+  const outLen = Math.max(1, Math.floor(float32.length / ratio));
+  const out = new Int16Array(outLen);
+  let peak = 0;
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const s0 = float32[idx] || 0;
+    const s1 = float32[Math.min(idx + 1, float32.length - 1)] || s0;
+    const sample = Math.max(-1, Math.min(1, s0 + (s1 - s0) * frac));
+    const abs = Math.abs(sample);
+    if (abs > peak) peak = abs;
+    out[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+  }
+  return { pcm: out, peak };
+}
+
+function encodeWavBlob(int16Chunks, totalSamples, sampleRate = TARGET_PCM_RATE) {
+  const dataBytes = totalSamples * 2;
+  const buffer = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true); // PCM
+  view.setUint16(20, 1, true); // Linear PCM
+  view.setUint16(22, 1, true); // Mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); // ByteRate
+  view.setUint16(32, 2, true); // BlockAlign
+  view.setUint16(34, 16, true); // BitsPerSample
+  writeStr(36, 'data');
+  view.setUint32(40, dataBytes, true);
+
+  const outBytes = new Int16Array(buffer, 44, totalSamples);
+  let offset = 0;
+  for (const chunk of int16Chunks) {
+    outBytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function flushPcmSegment(reason = 'rotate') {
+  if (!pcmSegmentBuffers.length || pcmSegmentSamples < TARGET_PCM_RATE * 0.4) {
+    pcmSegmentBuffers = [];
+    pcmSegmentSamples = 0;
+    pcmSegmentPeak = 0;
+    if (reason === 'stop' && !audioChunksBlobs.length) {
+      toast(t('capture.audio_silent_warning'), 'warning');
+    }
+    return false;
+  }
+
+  const chunksToEncode = pcmSegmentBuffers;
+  const sampleCount = pcmSegmentSamples;
+  const observedPeak = Math.max(pcmSegmentPeak, segmentPeakMax);
+  pcmSegmentBuffers = [];
+  pcmSegmentSamples = 0;
+  pcmSegmentPeak = 0;
+  segmentPeakMax = 0;
+  meterSampledFrames = 0;
+  segmentSeconds = totalSeconds;
+
+  const blob = encodeWavBlob(chunksToEncode, sampleCount, TARGET_PCM_RATE);
+  const segDuration = Math.max(1, Math.round(sampleCount / TARGET_PCM_RATE));
+  const clip = {
+    id: uid(),
+    blob,
+    url: URL.createObjectURL(blob),
+    mime: 'audio/wav',
+    ext: 'wav',
+    duration: segDuration,
+    peak: observedPeak,
+    status: 'pending',
+    transcript: '',
+    liveDraft: liveSpeechBuffer.trim(),
+    provider: '',
+    error: '',
+  };
+  liveSpeechBuffer = '';
+  audioChunksBlobs.push(clip);
+
+  const chunksBadge = document.getElementById('rec-chunks-badge');
+  if (chunksBadge) {
+    chunksBadge.textContent = t('capture.segment_count', { count: audioChunksBlobs.length })
+      || `${audioChunksBlobs.length} ${currentLang() === 'fr' ? 'segments' : 'segman'}`;
+  }
+  renderAudioClips();
+  saveDraftToStorage();
+
+  if (navigator.onLine && !userRef?.is_offline_guest) {
+    enqueueTranscription(clip);
+  } else {
+    clip.status = 'offline';
+    if (clip.liveDraft) {
+      clip.transcript = clip.liveDraft;
+      const area = document.getElementById('raw-text');
+      if (area) {
+        area.value = `${area.value}\n\n${clip.liveDraft}`.trim();
+        updateRawWordCount();
+      }
+    }
+    renderAudioClips();
+    toast(t('offline.saved_locally'), 'info');
+  }
+  return true;
+}
+
 async function setupAudioConditioning(stream) {
   const AC = window.AudioContext || window.webkitAudioContext;
+  usePcmRecorder = false;
   if (!AC) return stream;
   try {
     audioCtx = new AC({ latencyHint: 'interactive' });
@@ -955,58 +1080,72 @@ async function setupAudioConditioning(stream) {
     analyserNode.fftSize = 1024;
     analyserNode.smoothingTimeConstant = 0.78;
 
-    // Puits silencieux obligatoire : maintient le graphe Web Audio actif sur Chrome/Android même sans haut-parleur
+    // Puits silencieux obligatoire : maintient le graphe Web Audio actif sur Chrome/Android/iOS
     zeroSinkNode = audioCtx.createGain();
     zeroSinkNode.gain.value = 0;
+
+    let captureNode = source;
+    if (audioProfile !== 'direct') {
+      // 1. Filtre passe-haut 85 Hz : enlève le bourdonnement électrique, vent et chocs de table
+      const highpass = audioCtx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = 85;
+      highpass.Q.value = 0.7;
+
+      // 2. Légère bosse d'intelligibilité vocale autour de 2.6 kHz (consonnes créoles/françaises)
+      const presence = audioCtx.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 2600;
+      presence.Q.value = 1.0;
+      presence.gain.value = audioProfile === 'classroom' ? 4.5 : 1.5;
+
+      // 3. Préamplification ajustable en direct (capte les professeurs au fond de la salle)
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = micGainMultiplier;
+
+      // 4. Compresseur dynamique : relève la voix faible sans saturer les sons proches
+      const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = audioProfile === 'classroom' ? -30 : -20;
+      compressor.knee.value = 18;
+      compressor.ratio.value = audioProfile === 'classroom' ? 4.5 : 2.5;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.22;
+
+      source
+        .connect(highpass)
+        .connect(presence)
+        .connect(gainNode)
+        .connect(compressor);
+      captureNode = compressor;
+    }
+
+    captureNode.connect(analyserNode);
+
+    // Captation PCM 16 kHz Mono universelle (sans MediaRecorder MP4 bugué sur iOS ni rotation à deux recorders)
+    if (typeof audioCtx.createScriptProcessor === 'function') {
+      const inputRate = audioCtx.sampleRate || 48000;
+      pcmProcessorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+      pcmProcessorNode.onaudioprocess = (ev) => {
+        if (!isRecordingSession || isRecordingPaused) return;
+        const chan = ev.inputBuffer.getChannelData(0);
+        const { pcm, peak } = downsampleFloatToInt16(chan, inputRate, TARGET_PCM_RATE);
+        if (pcm.length) {
+          pcmSegmentBuffers.push(pcm);
+          pcmSegmentSamples += pcm.length;
+          if (peak > pcmSegmentPeak) pcmSegmentPeak = peak;
+        }
+      };
+      captureNode.connect(pcmProcessorNode);
+      pcmProcessorNode.connect(zeroSinkNode);
+      analyserNode.connect(zeroSinkNode);
+      zeroSinkNode.connect(audioCtx.destination);
+      usePcmRecorder = true;
+      return stream;
+    }
+
     analyserNode.connect(zeroSinkNode);
     zeroSinkNode.connect(audioCtx.destination);
-
-    // Sur iOS/WebKit ou en mode "Direct", enregistrer directement le flux natif pour éviter
-    // les bugs de createMediaStreamDestination() et la corruption des paquets MP4/AAC
-    if (isIOS || audioProfile === 'direct') {
-      source.connect(analyserNode);
-      return stream;
-    }
-
-    // 1. Filtre passe-haut 85 Hz : enlève le bourdonnement électrique, vent et chocs de table
-    const highpass = audioCtx.createBiquadFilter();
-    highpass.type = 'highpass';
-    highpass.frequency.value = 85;
-    highpass.Q.value = 0.7;
-
-    // 2. Légère bosse d'intelligibilité vocale autour de 2.6 kHz (consonnes créoles/françaises)
-    const presence = audioCtx.createBiquadFilter();
-    presence.type = 'peaking';
-    presence.frequency.value = 2600;
-    presence.Q.value = 1.0;
-    presence.gain.value = audioProfile === 'classroom' ? 4.5 : 1.5;
-
-    // 3. Préamplification ajustable en direct (capte les professeurs au fond de la salle)
-    gainNode = audioCtx.createGain();
-    gainNode.gain.value = micGainMultiplier;
-
-    // 4. Compresseur dynamique : relève la voix faible sans saturer les sons proches
-    const compressor = audioCtx.createDynamicsCompressor();
-    compressor.threshold.value = audioProfile === 'classroom' ? -30 : -20;
-    compressor.knee.value = 18;
-    compressor.ratio.value = audioProfile === 'classroom' ? 4.5 : 2.5;
-    compressor.attack.value = 0.005;
-    compressor.release.value = 0.22;
-
-    const dest = audioCtx.createMediaStreamDestination();
-    source
-      .connect(highpass)
-      .connect(presence)
-      .connect(gainNode)
-      .connect(compressor)
-      .connect(analyserNode);
-    compressor.connect(dest);
-
-    const outTrack = dest.stream?.getAudioTracks?.()[0];
-    if (!outTrack || outTrack.readyState !== 'live') {
-      return stream;
-    }
-    return dest.stream;
+    return stream;
   } catch (err) {
     console.warn('[audio] Web Audio conditioning fallback to raw stream', err);
     return stream;
@@ -1160,27 +1299,31 @@ function spawnSegmentRecorder(stream, mime) {
 }
 
 function rotateAudioSegment(mime) {
-  if (!isRecordingSession || !mediaRecorder) return;
+  if (!isRecordingSession) return;
+  if (usePcmRecorder) {
+    flushPcmSegment('rotate');
+    return;
+  }
+  if (!mediaRecorder) return;
   const oldRec = mediaRecorder;
   segmentSeconds = totalSeconds;
 
-  // D'abord forcer la récupération de toutes les données du segman aktyèl la
-  try {
-    if (oldRec && oldRec.state === 'recording') {
-      oldRec.requestData();
+  // Sur iOS/Mobile : arrêter d'abord l'ancien MediaRecorder avant d'en démarrer un nouveau
+  const prevOnStop = oldRec.onstop;
+  oldRec.onstop = (ev) => {
+    if (typeof prevOnStop === 'function') prevOnStop.call(oldRec, ev);
+    if (isRecordingSession && !isRecordingPaused && recordStream) {
+      try {
+        mediaRecorder = spawnSegmentRecorder(recordStream, mime);
+      } catch (err) {
+        console.warn('[audio] Failed to spawn new segment recorder', err);
+      }
     }
-  } catch { /* ignore */ }
+  };
 
   try {
-    mediaRecorder = spawnSegmentRecorder(recordStream, mime);
-  } catch (err) {
-    console.warn('[audio] Failed to spawn new segment recorder', err);
-  }
-
-  try {
-    if (oldRec && oldRec.state !== 'inactive') {
-      oldRec.stop();
-    }
+    if (oldRec.state === 'recording') oldRec.requestData();
+    if (oldRec.state !== 'inactive') oldRec.stop();
   } catch { /* ignore */ }
 }
 
@@ -1235,6 +1378,10 @@ async function startRecording() {
   }
 
   isRecordingSession = true;
+  isRecordingPaused = false;
+  pcmSegmentBuffers = [];
+  pcmSegmentSamples = 0;
+  pcmSegmentPeak = 0;
   segmentPeakMax = 0;
   meterSampledFrames = 0;
   onStopHardwareCleanup = null;
@@ -1243,7 +1390,7 @@ async function startRecording() {
   recordStream = await setupAudioConditioning(rawMicStream);
 
   const mime = pickAudioMime();
-  mediaRecorder = spawnSegmentRecorder(recordStream, mime);
+  mediaRecorder = usePcmRecorder ? null : spawnSegmentRecorder(recordStream, mime);
 
   const liveBox = document.getElementById('live-speech-box');
   if (liveBox) liveBox.hidden = true;
@@ -1262,7 +1409,11 @@ async function startRecording() {
   startLiveMeter();
 
   recTimerId = setInterval(() => {
-    if (mediaRecorder?.state === 'recording') {
+    const activeRecording = isRecordingSession && !isRecordingPaused && (usePcmRecorder || mediaRecorder?.state === 'recording');
+    if (activeRecording) {
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
       totalSeconds++;
       document.getElementById('rec-timer').textContent = formatDuration(totalSeconds);
       if (currentMode === 'audio' && (totalSeconds - segmentSeconds) >= SEGMENT_ROTATE_SECONDS) {
@@ -1276,14 +1427,33 @@ async function startRecording() {
 }
 
 function togglePauseRecording() {
-  if (!mediaRecorder) return;
+  if (!isRecordingSession) return;
   const btn = document.getElementById('rec-pause-btn');
+  if (usePcmRecorder) {
+    if (!isRecordingPaused) {
+      isRecordingPaused = true;
+      stopLiveSpeechPreview();
+      document.getElementById('rec-dot').hidden = true;
+      btn.innerHTML = `${icon('play')}<span>${esc(t('capture.rec_resume'))}</span>`;
+    } else {
+      isRecordingPaused = false;
+      if (audioCtx?.state === 'suspended') audioCtx.resume().catch(() => {});
+      startLiveSpeechPreview(document.getElementById('note-lang')?.value || 'ht');
+      document.getElementById('rec-dot').hidden = false;
+      btn.innerHTML = `${icon('pause')}<span>${esc(t('capture.rec_pause'))}</span>`;
+    }
+    icons(btn);
+    return;
+  }
+  if (!mediaRecorder) return;
   if (mediaRecorder.state === 'recording') {
+    isRecordingPaused = true;
     mediaRecorder.pause();
     stopLiveSpeechPreview();
     document.getElementById('rec-dot').hidden = true;
     btn.innerHTML = `${icon('play')}<span>${esc(t('capture.rec_resume'))}</span>`;
   } else if (mediaRecorder.state === 'paused') {
+    isRecordingPaused = false;
     mediaRecorder.resume();
     startLiveSpeechPreview(document.getElementById('note-lang')?.value || 'ht');
     document.getElementById('rec-dot').hidden = false;
@@ -1293,25 +1463,35 @@ function togglePauseRecording() {
 }
 
 function stopRecording() {
+  if (!isRecordingSession && !mediaRecorder && !rawMicStream) return;
   isRecordingSession = false;
+  isRecordingPaused = false;
   clearInterval(recTimerId);
   cancelAnimationFrame(meterRafId);
   stopLiveSpeechPreview();
   releaseWakeLock();
 
+  if (usePcmRecorder) {
+    flushPcmSegment('stop');
+  }
+
   const streamToStop = rawMicStream;
   const ctxToClose = audioCtx;
+  const procToDisconnect = pcmProcessorNode;
   rawMicStream = null;
   recordStream = null;
   audioCtx = null;
   gainNode = null;
   analyserNode = null;
   zeroSinkNode = null;
+  pcmProcessorNode = null;
+  usePcmRecorder = false;
 
   let cleaned = false;
   const releaseHardware = () => {
     if (cleaned) return;
     cleaned = true;
+    try { procToDisconnect?.disconnect(); } catch { /* ignore */ }
     streamToStop?.getTracks().forEach((tr) => tr.stop());
     if (ctxToClose) {
       ctxToClose.close().catch(() => {});
@@ -1324,7 +1504,7 @@ function stopRecording() {
       if (mediaRecorder.state === 'recording') mediaRecorder.requestData();
     } catch { /* ignore */ }
     mediaRecorder.stop();
-    setTimeout(releaseHardware, 500);
+    setTimeout(releaseHardware, 800);
   } else {
     releaseHardware();
   }
@@ -1418,6 +1598,20 @@ export async function autoRetryPendingTranscriptions() {
 
 window.addEventListener('online', () => {
   autoRetryPendingTranscriptions();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!isRecordingSession || isRecordingPaused) return;
+  if (document.visibilityState === 'hidden') {
+    // Sauvegarder immédiatement l'audio déjà capturé avant que le téléphone ne mette l'onglet en veille
+    if (usePcmRecorder && pcmSegmentSamples >= TARGET_PCM_RATE * 3) {
+      flushPcmSegment('background');
+    }
+  } else if (document.visibilityState === 'visible') {
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
 });
 
 function enqueueTranscription(clip, isRetry = false) {
