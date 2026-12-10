@@ -46,6 +46,25 @@ function getEditorPlainText() {
   return (fb?.value || '').trim();
 }
 
+function htmlTablesToReadableBlocks(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html || ''}</div>`, 'text/html');
+  doc.querySelectorAll('table').forEach((table) => {
+    const rows = Array.from(table.querySelectorAll('tr'));
+    const headers = rows[0] ? Array.from(rows[0].querySelectorAll('th,td')).map((c) => c.textContent.trim()) : [];
+    const ul = doc.createElement('ul');
+    rows.forEach((tr, rIdx) => {
+      if (rIdx === 0 && tr.querySelector('th')) return;
+      const cells = Array.from(tr.querySelectorAll('td,th')).map((c) => c.textContent.trim());
+      if (!cells.length) return;
+      const li = doc.createElement('li');
+      li.textContent = cells.map((c, i) => (headers[i] && headers[i] !== c ? `${headers[i]} : ${c}` : c)).join(' — ');
+      ul.appendChild(li);
+    });
+    table.replaceWith(ul);
+  });
+  return doc.body.firstChild?.innerHTML || html;
+}
+
 function insertAiIntoEditor(markdownText, replaceAll = false) {
   if (!markdownText) return;
   if (replaceAll) {
@@ -55,7 +74,7 @@ function insertAiIntoEditor(markdownText, replaceAll = false) {
     if (!window.confirm(msg)) return;
   }
 
-  const html = sanitizeHtml(renderMarkdown(markdownText));
+  const html = htmlTablesToReadableBlocks(sanitizeHtml(renderMarkdown(markdownText)));
   if (quill?.clipboard?.dangerouslyPasteHTML) {
     if (replaceAll) {
       quill.setText('');
@@ -528,7 +547,7 @@ async function renderPage() {
 
         <section class="card">
           <div class="field mb-3">
-            <label for="asg-status">${esc(t('assignments.status'))}</label>
+            <label for="asg-status">${isFr() ? 'Statut du devoir' : 'Estati devwa a'}</label>
             <select class="select" id="asg-status">
               <option value="todo" ${assignment.status === 'todo' ? 'selected' : ''}>${esc(t('assignments.status_todo'))}</option>
               <option value="in_progress" ${assignment.status === 'in_progress' ? 'selected' : ''}>${esc(t('assignments.status_in_progress'))}</option>
