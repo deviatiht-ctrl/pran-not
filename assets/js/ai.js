@@ -449,16 +449,28 @@ async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chose
   return res;
 }
 
+/** Nettoie d'éventuels blocs markdown ```html ... ``` autour d'une réponse HTML. */
+function cleanHtmlOutput(raw) {
+  let s = String(raw || '').trim();
+  const fenced = s.match(/```(?:html)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) s = fenced[1].trim();
+  s = s.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  return s;
+}
+
 /** Structuration complète d'une note brute + suggestion de cours. */
 export async function processNote({ rawText, highlightedTerms = [], language, faculty, level, courses = [], noteId, mode = 'standard' } = {}) {
-  // En université, les notes structurées de révision sont rédigées en Français académique par défaut,
-  // sauf si l'étudiant a expressément sélectionné le créole ('ht'). Les explications créoles sont accessibles via le bouton d'explication.
-  const chosenLang = language === 'ht' ? 'ht' : 'fr';
+  // Les notes structurées principales doivent toujours être rédigées exclusivement en Français académique.
+  const chosenLang = 'fr';
   const cleanHighlighted = Array.isArray(highlightedTerms) ? highlightedTerms.filter(Boolean) : [];
+  const safeRaw = String(rawText || '').trim();
+  const minHtmlChars = safeRaw.length > 800 ? 750 : 120;
+  let partialEdge = null;
   let lastError = null;
+
   try {
     const res = await callEdge('process-note', {
-      rawText,
+      rawText: safeRaw,
       highlightedTerms: cleanHighlighted,
       language: chosenLang,
       faculty,
@@ -475,123 +487,153 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
     if (candidate && !candidate.content_html) {
       candidate.content_html = candidate.html || candidate.body || candidate.structured_html || candidate.content || '';
     }
-    const hasRichContentHtml = Boolean(
-      candidate?.content_html && String(candidate.content_html).replace(/<[^>]+>/g, ' ').trim().length >= 120
-    );
-    const hasExamQa = Array.isArray(candidate?.exam_qa) && candidate.exam_qa.length > 0;
+    const htmlPlainLen = candidate?.content_html
+      ? String(candidate.content_html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length
+      : 0;
+    const hasRichContentHtml = htmlPlainLen >= minHtmlChars && !isClearlyHaitianCreole(candidate.content_html);
+    const hasExamQa = Array.isArray(candidate?.exam_qa) && candidate.exam_qa.length >= 2;
     const hasSimpleFr = Boolean(candidate?.simple_explanation_fr && String(candidate.simple_explanation_fr).trim().length >= 30);
+
     if (candidate && hasRichContentHtml && hasExamQa && hasSimpleFr) {
-      return await finalizeBilingualNoteFields(candidate, rawText, cleanHighlighted, chosenLang);
+      return await finalizeBilingualNoteFields(candidate, safeRaw, cleanHighlighted, chosenLang);
     }
-    if (candidate && (candidate.title || candidate.summary)) {
-      lastError = candidate; // Conserver les champs utiles (titre, résumé, inférences) pour fusionner avec tutor
+    if (candidate && typeof candidate === 'object') {
+      partialEdge = candidate;
+      if (!hasRichContentHtml) partialEdge.content_html = '';
     }
   } catch (err) {
     lastError = err;
-    console.warn('[ai] process-note edge function failed, activating deep academic fallback via tutor edge:', err);
+    console.warn('[ai] process-note edge function failed, activating split academic fallback via tutor:', err);
     if (err?.code === 'not_authenticated' || err?.code === 'quota_exceeded') {
       throw err;
     }
   }
 
-  // Repli robuste vers l'IA tuteur en direct pour structuration pédagogique approfondie bilingue
+  // Repli robuste en 2 appels parallèles ciblés via tutor (HTML Français exhaustif + Métadonnées JSON compactes)
   try {
-    const isHt = chosenLang === 'ht';
     const courseListHint = courses.length ? `Cours existants : ${JSON.stringify(courses.map(c => ({ id: c.id, name: c.name })))}` : '';
 
-    const fallbackPrompt = `Tu es l'analyste académique d'élite de Pran Nòt pour les étudiants universitaires en Haïti.
-MISSION CRUCIALE :
-Nettoie cette retranscription brute (qui contient du bruit oral, des répétitions et du code-switching français/créole) et produis une fiche de cours universitaire EXHAUSTIVE et RIGOUREUSE exclusivement en Français académique pour "content_html", avec des explications simples et un résumé clair en créole.
+    const needsHtml = !partialEdge?.content_html;
+    const needsMeta = !(
+      partialEdge?.title &&
+      partialEdge?.summary &&
+      partialEdge?.summary_ht &&
+      partialEdge?.simple_explanation_fr &&
+      Array.isArray(partialEdge?.exam_qa) && partialEdge.exam_qa.length >= 2
+    );
 
-EXIGENCES FONDAMENTALES :
-1. "title" : Titre thématique précis en Français (JAMAIS une date ni les premiers mots bruts).
-2. "summary" (Français) : Résumé académique structuré en 2 paragraphes complets.
-3. "summary_ht" (Kreyòl) : Rezime kout, klè e fasil pou konprann an 4 a 6 fraz Kreyòl Ayisyen natif natal (SANS balises HTML).
-4. "content_html" (Français) : HTML riche et complet EXCLUSIVEMENT en Français universitaire soigné, structuré avec :
-   - <h2>1. Introduction & Contexte du Cours</h2>
-   - <h2>2. Développements Principaux & Notions Clés</h2> (avec <h3>)
-   - <h2>3. Auteurs, Textes & Articles de Référence</h2>
-   - <h2>4. Exemples Pratiques & Cas Concrets</h2>
-   - <h2>5. Points Essentiels à Maîtriser pour l'Examen</h2> (<ul><li>...)
-5. "simple_explanation_fr" : Explication simple en texte brut (SANS balises HTML) étape par étape sans jargon.
-6. "simple_explanation_ht" : Eksplikasyon senp an tèks brit (SAN baliz HTML) an Kreyòl Ayisyen natif natal.
-7. "exam_qa" : 3 à 4 questions probables d'examen avec réponses modèles complètes et critères d'évaluation.
-8. "questions_for_professor" : 3 questions pertinentes à poser au professeur.
-9. Conserve TOUS les noms propres, auteurs, formules, articles de loi (ex: Art. 65, 66, 67, 128, 185) et chiffres cités. Élimine le bruit de micro/bavardage hors-sujet.
+    const htmlPrompt = `Tu es le professeur et rédacteur académique d'élite de Pran Nòt en Haïti.
+MISSION : Transforme cette retranscription brute (qui contient du bruit oral, des répétitions et du créole/français mélangés) en une FICHE DE COURS UNIVERSITAIRE COMPLÈTE, RIGOUREUSE ET EXHAUSTIVE, rédigée EXCLUSIVEMENT EN FRANÇAIS ACADÉMIQUE.
 
+RÈGLES STRICTES :
+1. ZÉRO créole, ZÉRO bruit oral (supprime les bavardages hors-sujet, micro, "[Kesyon]" isolés).
+2. EXHAUSTIVITÉ TOTALE : Restitue TOUS les concepts juridiques/scientifiques, TOUS les articles de loi (ex: Art. 65, 66, 67, 128, 185...), TOUS les délais (1 an, 5 ans, 20 ans...), TOUTES les institutions (DGII, Administration générale des impôts, Tribunal de première instance...), TOUTES les citations/auteurs (ex: formule de Tronchet « L'absent n'est ni mort ni vivant »), TOUS les exemples et cas concrets (ex: remariage frauduleux, Madame Bovary, envoi en possession, entretien de la famille).
+3. Structure OBLIGATOIREMENT ta réponse uniquement avec ces balises HTML propres (<h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote>) sans aucun texte hors HTML :
+<h2>1. Introduction & Contexte du Cours</h2>
+<h2>2. Développements Principaux & Notions Clés</h2>
+(Utilise des <h3> pour chaque grande notion, période ou régime)
+<h2>3. Auteurs, Doctrines & Textes de Référence</h2>
+<h2>4. Exemples Pratiques & Cas Concrets</h2>
+<h2>5. Points Essentiels à Maîtriser pour l'Examen</h2>
+(Liste claire avec <ul><li><strong>Concept</strong> : explication précise</li></ul>)
+
+Texte brut du cours :
+${safeRaw.slice(0, 18000)}`;
+
+    const metaPrompt = `Tu es l'analyste académique d'élite de Pran Nòt. Analyse ce cours brut et retourne STRICTEMENT un objet JSON valide (sans texte avant ni après) :
 ${courseListHint}
-
-Retourne STRICTEMENT un seul objet JSON valide sans aucun texte avant ou après :
 {
-  "title": "Titre thématique précis du cours (Français)",
-  "title_ht": "Tit tematik klè kou a (Kreyòl)",
-  "summary": "Résumé académique structuré en 2 paragraphes (Français)",
-  "summary_ht": "Rezime kout e klè an 4 a 6 fraz (Kreyòl Ayisyen, sans HTML)",
-  "content_html": "HTML riche et complet EXCLUSIVEMENT en Français universitaire",
-  "simple_explanation_fr": "Explication simple en texte brut sans HTML (Français)",
-  "simple_explanation_ht": "Eksplikasyon senp an tèks brit san HTML (Kreyòl)",
+  "title": "Titre académique précis du cours en Français (JAMAIS une date ni les premiers mots bruts)",
+  "title_ht": "Tit akademik klè kou a an Kreyòl",
+  "summary": "Résumé académique rigoureux et structuré en 2 paragraphes complets en Français",
+  "summary_ht": "Rezime kout, klè e senp an 4 a 6 fraz Kreyòl Ayisyen natif natal (SANS balises HTML)",
+  "simple_explanation_fr": "Explication simple, fluide et pédagogique étape par étape en Français (SANS balises HTML)",
+  "simple_explanation_ht": "Eksplikasyon senp, vivan, etap pa etap an Kreyòl Ayisyen natif natal (SAN baliz HTML)",
   "exam_qa": [
     {
-      "question": "Question d'examen probable",
-      "answer": "Réponse modèle détaillée",
+      "question": "Question d'examen précise et réaliste",
+      "answer": "Réponse modèle complète avec articles/références",
       "explanation": "Critères de notation et pièges à éviter"
     }
   ],
-  "takeaways": ["Point clé d'examen 1", "Point clé 2", "Point clé 3", "Point clé 4"],
-  "keywords": ["Terme 1", "Terme 2", "Terme 3", "Terme 4", "Terme 5"],
-  "homework": [],
   "questions_for_professor": [
     {
-      "question": "Question académique précise",
-      "purpose": "Pourquoi cette question est utile",
-      "hint": "Élément clé à écouter"
+      "question": "Question pertinente à poser au professeur",
+      "purpose": "Ce que cette question clarifie",
+      "hint": "Point clé à écouter"
     }
   ],
+  "takeaways": ["Point clé d'examen 1", "Point clé 2", "Point clé 3", "Point clé 4", "Point clé 5"],
+  "keywords": ["Mot-clé 1", "Mot-clé 2", "Mot-clé 3", "Mot-clé 4", "Mot-clé 5"],
+  "homework": [],
   "term_definitions": [],
   "suggested_course_id": null
 }
-${cleanHighlighted.length ? `\nMOTS SOULIGNÉS À DÉFINIR DANS "term_definitions" : ${cleanHighlighted.join(', ')}\n` : ''}
+Fournis 4 items dans "exam_qa" et 3 items dans "questions_for_professor".
+${cleanHighlighted.length ? `Mots soulignés à définir dans "term_definitions" : ${cleanHighlighted.join(', ')}` : ''}
+
 Texte brut du cours :
-${String(rawText || '').slice(0, 18000)}`;
+${safeRaw.slice(0, 16000)}`;
 
-    const tutorRes = await callEdge('tutor', {
-      message: fallbackPrompt,
-      mode: 'simple',
-      scope: 'global',
-      contextType: 'general',
-      faculty: faculty || 'autre',
-      level: level || 'L1',
-      language: chosenLang,
-      saveHistory: false,
-    });
+    const [htmlRes, metaRes] = await Promise.all([
+      needsHtml
+        ? callEdge('tutor', {
+            message: htmlPrompt,
+            mode: 'standard',
+            scope: 'global',
+            contextType: 'general',
+            faculty: faculty || 'autre',
+            level: level || 'L1',
+            language: 'fr',
+            saveHistory: false,
+          }).catch((e) => { lastError = e; return null; })
+        : Promise.resolve(null),
+      needsMeta
+        ? callEdge('tutor', {
+            message: metaPrompt,
+            mode: 'simple',
+            scope: 'global',
+            contextType: 'general',
+            faculty: faculty || 'autre',
+            level: level || 'L1',
+            language: 'fr',
+            saveHistory: false,
+          }).catch((e) => { lastError = e; return null; })
+        : Promise.resolve(null),
+    ]);
 
-    const reply = tutorRes?.reply || '';
-    const rawParsed = cleanAndParseJsonClient(reply);
-    const parsed = Array.isArray(rawParsed) ? rawParsed[0] : rawParsed;
-    if (parsed && (parsed.content_html || parsed.summary || parsed.title)) {
-      const partialEdge = (lastError && typeof lastError === 'object' && !(lastError instanceof Error)) ? lastError : {};
+    const cleanedHtml = htmlRes?.reply ? cleanHtmlOutput(htmlRes.reply) : '';
+    const rawParsedMeta = metaRes?.reply ? cleanAndParseJsonClient(metaRes.reply) : null;
+    const parsedMeta = Array.isArray(rawParsedMeta) ? rawParsedMeta[0] : rawParsedMeta;
+
+    const finalContentHtml = cleanedHtml.length >= 100
+      ? cleanedHtml
+      : (partialEdge?.content_html || '');
+
+    if (finalContentHtml || parsedMeta?.summary || parsedMeta?.title) {
       const merged = {
-        ...partialEdge,
-        ...parsed,
-        title: parsed.title || partialEdge.title,
-        title_ht: parsed.title_ht || partialEdge.title_ht,
-        summary: parsed.summary || partialEdge.summary,
-        summary_ht: parsed.summary_ht || partialEdge.summary_ht,
-        simple_explanation_fr: parsed.simple_explanation_fr || partialEdge.simple_explanation_fr,
-        simple_explanation_ht: parsed.simple_explanation_ht || partialEdge.simple_explanation_ht,
-        implied_points: (Array.isArray(partialEdge.implied_points) && partialEdge.implied_points.length)
+        ...(partialEdge || {}),
+        ...(parsedMeta || {}),
+        content_html: finalContentHtml || `<h2>${parsedMeta?.title || 'Notes de Cours'}</h2><p>${parsedMeta?.summary || safeRaw.slice(0, 1500)}</p>`,
+        title: parsedMeta?.title || partialEdge?.title || 'Notes de Cours Universitaires',
+        title_ht: parsedMeta?.title_ht || partialEdge?.title_ht || '',
+        summary: parsedMeta?.summary || partialEdge?.summary || '',
+        summary_ht: parsedMeta?.summary_ht || partialEdge?.summary_ht || '',
+        simple_explanation_fr: parsedMeta?.simple_explanation_fr || partialEdge?.simple_explanation_fr || '',
+        simple_explanation_ht: parsedMeta?.simple_explanation_ht || partialEdge?.simple_explanation_ht || '',
+        implied_points: (Array.isArray(partialEdge?.implied_points) && partialEdge.implied_points.length)
           ? partialEdge.implied_points
-          : (parsed.implied_points || []),
+          : (parsedMeta?.implied_points || []),
       };
       if (!merged.content_text && merged.content_html) {
         merged.content_text = merged.content_html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       }
-      await finalizeBilingualNoteFields(merged, rawText, cleanHighlighted, chosenLang);
+      await finalizeBilingualNoteFields(merged, safeRaw, cleanHighlighted, chosenLang);
       if (!merged.simple_explanation_fr) {
         merged.simple_explanation_fr = merged.summary || 'Explication synthétique et détaillée du cours pour révision.';
       }
       if (!merged.simple_explanation_ht) {
-        merged.simple_explanation_ht = makeSimpleCreoleSummary(merged.summary_ht || merged.summary || rawText, merged.title_ht || merged.title);
+        merged.simple_explanation_ht = makeSimpleCreoleSummary(merged.summary_ht || merged.summary || safeRaw, merged.title_ht || merged.title);
       }
       if (!Array.isArray(merged.exam_qa) || !merged.exam_qa.length) {
         const titleRef = merged.title || 'Cours';
@@ -608,7 +650,11 @@ ${String(rawText || '').slice(0, 18000)}`;
           }
         ];
       }
-      return { ok: true, ...merged, provider: tutorRes?.provider || partialEdge.provider || 'gemini-fallback' };
+      return {
+        ok: true,
+        ...merged,
+        provider: htmlRes?.provider || metaRes?.provider || partialEdge?.provider || 'gemini-fallback',
+      };
     }
   } catch (fallbackErr) {
     lastError = fallbackErr;
@@ -617,7 +663,7 @@ ${String(rawText || '').slice(0, 18000)}`;
 
   // Dernier recours : structuration locale bilingue (signalée comme repli hors-ligne)
   const localNote = createClientFallbackStructuredNote({
-    rawText,
+    rawText: safeRaw,
     faculty,
     level,
     courses,
