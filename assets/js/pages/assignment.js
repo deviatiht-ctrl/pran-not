@@ -14,8 +14,8 @@ import {
   loadScript, loadStyle, CDN, sanitizeHtml, pageEnter, checkFileSize,
   extractPdfText, renderMarkdown, htmlToText,
 } from '../utils.js';
-import { callEdge, ocrBoard, importFromWord } from '../ai.js';
-import { exportAssignmentPdf, exportAssignmentDocx } from '../export.js';
+import { callEdge, ocrBoard } from '../ai.js';
+import { exportAssignmentPdf, exportAssignmentDocx, importFromWord } from '../export.js';
 import { cacheSet, cacheGet, enqueue, isNetworkError } from '../offline.js';
 
 const db = window.db;
