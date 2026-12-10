@@ -42,6 +42,8 @@ function renderList() {
   grid.className = 'grid grid-3';
   grid.innerHTML = rows.map((a) => {
     const c = courses.find((x) => x.id === a.course_id);
+    const subjectLabel = c?.name || a.cover?.subject || '';
+    const profLabel = a.cover?.professor || '';
     const dueStr = a.due_at ? `${formatDate(a.due_at)} (${formatRelative(a.due_at)})` : '';
     return `<article class="card">
       <div class="card-head">
@@ -53,7 +55,8 @@ function renderList() {
         <p class="text-sm muted line-clamp-2 mb-2">${esc(a.instructions || '')}</p>
       </a>
       <div class="card-meta mb-4">
-        ${c ? `<span>${esc(c.name)}</span>` : ''}
+        ${subjectLabel ? `<span>${esc(subjectLabel)}</span>` : ''}
+        ${profLabel ? `<span>• Prof. ${esc(profLabel)}</span>` : ''}
         ${dueStr ? `<span>• ${esc(dueStr)}</span>` : ''}
       </div>
       <a class="btn btn-sm btn-primary" href="./assignment.html?id=${esc(a.id)}">${icon('arrow-right')}<span>${esc(t('common.open'))}</span></a>
@@ -80,23 +83,40 @@ function renderList() {
 
 function openNewModal() {
   const preCourse = getParam('course') || '';
+  const isFr = (document.documentElement.lang || '').startsWith('fr');
   const m = openModal({
     title: t('assignments.new'),
     body: `
-      <div class="field"><label>${esc(t('assignments.title_field'))}</label><input class="input" id="asg-title" required placeholder="${esc(t('assignments.title_ph'))}"></div>
+      <div class="field">
+        <label for="asg-title">${esc(t('assignments.title_field'))} *</label>
+        <input class="input" id="asg-title" required placeholder="${esc(t('assignments.title_ph'))}">
+      </div>
+      <div class="field">
+        <label for="asg-inst">${esc(t('assignments.instructions'))}</label>
+        <textarea class="textarea" id="asg-inst" rows="4" placeholder="${esc(t('assignments.prompt_instructions_ph'))}"></textarea>
+      </div>
       <div class="form-row">
-        <div class="field"><label>${esc(t('nav.courses'))}</label>
+        <div class="field">
+          <label for="asg-due">${esc(t('assignments.due_at'))}</label>
+          <input class="input" id="asg-due" type="datetime-local">
+        </div>
+        <div class="field">
+          <label for="asg-prof">${isFr ? 'Nom du professeur (optionnel)' : 'Non pwofesè a (opsyonèl)'}</label>
+          <input class="input" id="asg-prof" type="text" placeholder="${isFr ? 'Ex : Me Jean Baptiste' : 'Egzanp : Me Jean Baptiste'}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="asg-course">${isFr ? 'Matière / Cours (optionnel)' : 'Matyè / Kou (opsyonèl)'}</label>
           <select class="select" id="asg-course">
             <option value="">${esc(t('common.no_course'))}</option>
             ${courses.map((c) => `<option value="${esc(c.id)}" ${c.id === preCourse ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
           </select>
         </div>
-        <div class="field"><label>${esc(t('assignments.due_at'))}</label>
-          <input class="input" id="asg-due" type="datetime-local">
+        <div class="field">
+          <label for="asg-subject">${isFr ? 'Ou saisir la matière (optionnel)' : 'Oswa tape matyè a (opsyonèl)'}</label>
+          <input class="input" id="asg-subject" type="text" placeholder="${isFr ? 'Ex : Droit civil, Philosophie...' : 'Egzanp : Dwa sivil, Filozofi...'}">
         </div>
-      </div>
-      <div class="field"><label>${esc(t('assignments.instructions'))}</label>
-        <textarea class="textarea" id="asg-inst" rows="4" placeholder="${esc(t('assignments.prompt_instructions_ph'))}"></textarea>
       </div>`,
     footer: `<button type="button" class="btn btn-secondary" data-close>${esc(t('common.cancel'))}</button>
              <button type="button" class="btn btn-primary" id="asg-save">${esc(t('common.save'))}</button>`,
@@ -109,12 +129,20 @@ function openNewModal() {
     setLoading(saveBtn, true);
     try {
       const dueVal = m.el.querySelector('#asg-due').value;
+      const courseId = m.el.querySelector('#asg-course').value || null;
+      const profName = m.el.querySelector('#asg-prof').value.trim();
+      const subjectName = m.el.querySelector('#asg-subject').value.trim();
+      const coverPayload = {};
+      if (profName) coverPayload.professor = profName;
+      if (subjectName) coverPayload.subject = subjectName;
+
       const { data, error } = await db.from('pran_not_assignments').insert({
         user_id: userRef.id,
-        course_id: m.el.querySelector('#asg-course').value || null,
+        course_id: courseId,
         title,
         instructions: m.el.querySelector('#asg-inst').value.trim() || null,
         due_at: dueVal ? new Date(dueVal).toISOString() : null,
+        cover: coverPayload,
       }).select().single();
       if (error) throw error;
       location.href = appUrl(`pages/assignment.html?id=${data.id}`);
