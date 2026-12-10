@@ -14,6 +14,7 @@ import { generateTest } from '../ai.js';
 import { getThemeChartPalette } from '../theme.js';
 import { cacheSet, cacheGet } from '../offline.js';
 import { mergeCourseSchedules, formatCourseScheduleBadge, getCourseLiveStatus } from '../notifications.js';
+import { extractTextFromAnyFile, saveCourseDocumentToLibrary, fetchAvailableBooksAndCourseDocs } from '../course-docs.js';
 
 const db = window.db;
 let course = null;
@@ -25,6 +26,7 @@ let decks = [];
 let hardCards = [];
 let attempts = [];
 let assignments = [];
+let courseDocs = [];
 let profileRef = null;
 let userRef = null;
 let examMode = false;
@@ -238,6 +240,46 @@ async function renderCourse() {
             })}
         </section>
 
+        <!-- Dokiman, Liv & Syllabus Kou a (pou IA chèche ladan yo) -->
+        <section class="card" id="course-docs-card">
+          <div class="card-head" style="flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 class="card-title mb-0">${getLang() === 'fr' ? 'Documents, Livres & Syllabus du cours' : 'Dokiman, Liv & Silabis Kou a'} (${courseDocs.length})</h2>
+              <span class="text-xs muted">${getLang() === 'fr' ? 'Ajoutez vos PDF, Word ou livres ici : l’IA pourra chercher dedans pour vos devoirs, notes et recherches.' : 'Mete PDF, Word oswa liv ou yo la : IA a ap ka chèche dirèkteman ladan yo pou devwa, nòt ak rechèch ou yo.'}</span>
+            </div>
+            <div class="row-wrap" style="gap:6px;">
+              <select class="select" id="course-doc-kind" style="width:auto;min-height:34px;padding:4px 28px 4px 10px;font-size:12px;">
+                <option value="support">${getLang() === 'fr' ? 'Document de cours' : 'Dokiman kou'}</option>
+                <option value="syllabus">Syllabus</option>
+                <option value="livre">${getLang() === 'fr' ? 'Livre / Manuel' : 'Liv / Manyèl'}</option>
+              </select>
+              <label class="btn btn-sm btn-primary" id="course-doc-upload-label" style="cursor:pointer;">
+                ${icon('upload')}<span>${getLang() === 'fr' ? 'Ajouter un document' : 'Ajoute dokiman'}</span>
+                <input type="file" id="course-doc-input" accept=".pdf,.doc,.docx,.txt,image/*" multiple style="display:none;">
+              </label>
+            </div>
+          </div>
+          <div id="course-docs-status" class="text-xs muted mb-2" hidden></div>
+          ${courseDocs.length ? `<ul class="list">${courseDocs.map((doc) => {
+            const kind = doc.metadata?.doc_kind || 'support';
+            const kindLabel = kind === 'syllabus' ? 'Syllabus' : kind === 'livre' ? (getLang() === 'fr' ? 'Livre' : 'Liv') : (getLang() === 'fr' ? 'Document' : 'Dokiman');
+            return `<li class="list-item" style="flex-wrap:wrap;gap:8px;">
+              <div class="flex-1" style="min-width:180px;">
+                <div class="row-wrap" style="gap:6px;align-items:center;">
+                  <strong class="text-sm">${esc(doc.title)}</strong>
+                  <span class="badge badge-info badge-xs">${esc(kindLabel)}</span>
+                </div>
+                ${doc.summary ? `<div class="list-item-sub line-clamp-2">${esc(doc.summary)}</div>` : ''}
+              </div>
+              <div class="row-wrap" style="gap:6px;">
+                <a class="btn btn-xs btn-secondary" href="./tutor.html?contextType=book&contextId=${esc(doc.id)}">${icon('sparkles')}<span>${getLang() === 'fr' ? 'Interroger IA' : 'Mande IA'}</span></a>
+                <a class="btn btn-xs btn-outline" href="./assignments.html?course=${esc(course.id)}&book=${esc(doc.id)}">${icon('clipboard-list')}<span>${getLang() === 'fr' ? 'Devoir' : 'Devwa'}</span></a>
+                <button type="button" class="btn-icon text-error" data-del-course-doc="${esc(doc.id)}" aria-label="${esc(t('common.delete'))}">${icon('trash-2')}</button>
+              </div>
+            </li>`;
+          }).join('')}</ul>` : `<p class="text-sm muted mb-0">${getLang() === 'fr' ? 'Aucun document ajouté à ce cours pour le moment.' : 'Poko gen dokiman ajoute nan kou sa a.'}</p>`}
+        </section>
+
         <!-- Notes liées -->
         <section class="card">
           <div class="section-head mb-3">
@@ -293,6 +335,63 @@ async function renderCourse() {
       const { error } = await db.from('pran_not_syllabus_units').update(patch).eq('id', uid);
       if (error) handleError(error);
       else toast(t('common.saved'), 'success');
+    });
+  });
+
+  document.getElementById('course-doc-input')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const statusEl = document.getElementById('course-docs-status');
+    const kind = document.getElementById('course-doc-kind')?.value || 'support';
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.textContent = getLang() === 'fr' ? 'Extraction et indexation pour l’IA...' : 'Ap li ak endekse dokiman an pou IA a...';
+    }
+    try {
+      for (const file of files) {
+        const text = await extractTextFromAnyFile(file, {
+          language: getLang(),
+          faculty: profileRef?.faculty_id || '',
+          level: profileRef?.level || 'L1',
+        });
+        if (!text) {
+          toast(getLang() === 'fr' ? `Aucun texte trouvé dans ${file.name}` : `Pa jwenn tèks nan ${file.name}`, 'warning');
+          continue;
+        }
+        const { book } = await saveCourseDocumentToLibrary({
+          db,
+          userId: userRef.id,
+          courseId: course.id,
+          title: file.name.replace(/\.[^.]+$/, ''),
+          rawText: text,
+          docKind: kind,
+          facultyId: profileRef?.faculty_id || null,
+          language: getLang(),
+          mime: file.type,
+          sizeBytes: file.size,
+        });
+        courseDocs.unshift(book);
+      }
+      toast(t('common.saved'), 'success');
+      renderCourse();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      if (statusEl) statusEl.hidden = true;
+      e.target.value = '';
+    }
+  });
+
+  root.querySelectorAll('[data-del-course-doc]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const docId = btn.dataset.delCourseDoc;
+      const { error } = await db.from('pran_not_library_books').delete().eq('id', docId).eq('user_id', userRef.id);
+      if (error) handleError(error);
+      else {
+        courseDocs = courseDocs.filter((d) => d.id !== docId);
+        toast(t('common.deleted'), 'success');
+        renderCourse();
+      }
     });
   });
 
@@ -365,6 +464,10 @@ async function renderCourse() {
         attempts: aRes.data || [],
         assignments: asgRes.data || [],
       };
+      try {
+        const docsRes = await fetchAvailableBooksAndCourseDocs({ db, userId: user.id, courseId: id });
+        courseDocs = docsRes.courseDocs || [];
+      } catch { courseDocs = []; }
       await applyDetail(fresh);
       await cacheSet(`course_detail_${id}`, fresh);
     } catch (err) {

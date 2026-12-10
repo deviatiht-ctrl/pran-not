@@ -17,6 +17,10 @@ import {
 import { callEdge, ocrBoard } from '../ai.js';
 import { exportAssignmentPdf, exportAssignmentDocx, importFromWord } from '../export.js';
 import { cacheSet, cacheGet, enqueue, isNetworkError } from '../offline.js';
+import {
+  extractTextFromAnyFile, saveCourseDocumentToLibrary,
+  fetchAvailableBooksAndCourseDocs, fetchBookContextText,
+} from '../course-docs.js';
 
 const db = window.db;
 let userRef = null;
@@ -27,6 +31,10 @@ let quill = null;
 let chatHistory = []; // [{ role: 'user'|'assistant', content: string, provider?: string }]
 let attachedDocText = '';
 let attachedDocName = '';
+let availableBooks = [];
+let courseDocs = [];
+let courseSyllabusRaw = null;
+let selectedSourceId = '';
 let isSending = false;
 
 function isFr() {
@@ -329,11 +337,28 @@ async function sendChatPrompt() {
     const currentDraft = getEditorPlainText();
     const instructions = document.getElementById('asg-inst-ed')?.value.trim() || assignment.instructions || '';
 
+    let selectedBookContext = '';
+    let selectedBookTitle = '';
+    if (selectedSourceId === '__syllabus__' && courseSyllabusRaw?.raw_text) {
+      selectedBookTitle = `Syllabus (${course?.name || 'Kou'})`;
+      selectedBookContext = courseSyllabusRaw.raw_text.slice(0, 9000);
+    } else if (selectedSourceId) {
+      const bObj = availableBooks.find((b) => b.id === selectedSourceId);
+      selectedBookTitle = bObj?.title || 'Dokiman / Liv';
+      selectedBookContext = await fetchBookContextText({
+        db,
+        bookId: selectedSourceId,
+        query: `${assignment.title} ${userMsg}`,
+        maxChars: 9000,
+      });
+    }
+
     const contextParts = [
       `DEVOIR : ${assignment.title}`,
       subjectName ? `MATIÈRE / COURS : ${subjectName}` : '',
       profName ? `PROFESSEUR : ${profName}` : '',
       instructions ? `CONSIGNE DU DEVOIR :\n${instructions}` : '',
+      selectedBookContext ? `SOURCE SÉLECTIONNÉE PAR L'ÉTUDIANT (${selectedBookTitle}) — CHERCHE ET BASE TA RÉPONSE DIRECTEMENT SUR CE CONTENU :\n${selectedBookContext}` : '',
       currentDraft ? `CONTENU ACTUEL DU DEVOIR (brouillon de l'étudiant) :\n${currentDraft.slice(0, 4000)}` : '',
       attachedDocText ? `DOCUMENT JOINT PAR L'ÉTUDIANT (${attachedDocName}) :\n${attachedDocText.slice(0, 6000)}` : '',
     ].filter(Boolean).join('\n\n');
@@ -341,12 +366,12 @@ async function sendChatPrompt() {
     const res = await callEdge('tutor', {
       message: userMsg,
       mode: 'standard',
-      scope: 'global',
-      contextType: 'assignment',
-      contextId: assignment.id,
+      scope: (selectedSourceId || assignment.course_id) ? 'faculty' : 'global',
+      contextType: (selectedSourceId && selectedSourceId !== '__syllabus__') ? 'book' : 'assignment',
+      contextId: (selectedSourceId && selectedSourceId !== '__syllabus__') ? selectedSourceId : assignment.id,
       contextText: contextParts,
       courseId: assignment.course_id || null,
-      useLibrary: Boolean(assignment.course_id),
+      useLibrary: Boolean(selectedSourceId || assignment.course_id),
       faculty: profileRef?.faculty_id || 'general',
       level: profileRef?.level || 'L1',
       language: getLang(),
@@ -498,10 +523,22 @@ async function renderPage() {
           </button>
         </div>
 
-        <details class="mb-3" style="background:var(--c-surface);padding:8px 12px;border-radius:var(--r-md);border:1px solid var(--c-border);">
+        <details class="mb-2" style="background:var(--c-surface);padding:8px 12px;border-radius:var(--r-md);border:1px solid var(--c-border);">
           <summary class="text-xs font-bold cursor-pointer">${isFr() ? 'Consigne du devoir (modifiable)' : 'Konsiy devwa a (ou ka modifye l)'}</summary>
           <textarea class="textarea mt-2 text-sm" id="asg-inst-ed" rows="3" placeholder="${esc(t('assignments.prompt_instructions_ph'))}">${esc(assignment.instructions || '')}</textarea>
         </details>
+
+        <!-- Seleksyon Syllabus / Liv / Dokiman Kou pou IA a chèche ladan l -->
+        <div class="row-wrap mb-3 p-2" style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-md);gap:6px;align-items:center;">
+          <span class="text-xs font-bold" style="white-space:nowrap;">${icon('book-open')} ${isFr() ? 'Source IA :' : 'Sous IA :'}</span>
+          <select class="select flex-1" id="asg-source-select" style="min-width:170px;min-height:34px;padding:4px 28px 4px 10px;font-size:12px;">
+            <option value="">${isFr() ? 'Aucun livre / syllabus (IA générale)' : 'Okenn liv / silabis (IA jeneral)'}</option>
+          </select>
+          <label class="btn btn-xs btn-secondary" style="cursor:pointer;white-space:nowrap;" title="${isFr() ? 'Ajouter un livre ou syllabus (PDF, Word, Texte)' : 'Ajoute yon liv oswa silabis (PDF, Word, Tèks)'}">
+            ${icon('plus')}<span>${isFr() ? 'Ajouter Livre / Syllabus' : 'Ajoute Liv / Silabis'}</span>
+            <input type="file" id="asg-add-source-file" accept=".pdf,.doc,.docx,.txt,image/*" style="display:none;">
+          </label>
+        </div>
 
         <div id="asg-chat-messages" style="flex:1;overflow-y:auto;max-height:460px;padding-right:4px;"></div>
 
@@ -587,6 +624,72 @@ async function renderPage() {
   await initQuill();
   renderChatMessages();
 
+  const populateSourceSelect = () => {
+    const sel = document.getElementById('asg-source-select');
+    if (!sel) return;
+    const opts = [`<option value="">${isFr() ? 'Aucun livre / syllabus (IA générale)' : 'Okenn liv / silabis (IA jeneral)'}</option>`];
+    if (courseSyllabusRaw?.raw_text) {
+      opts.push(`<option value="__syllabus__">📘 ${isFr() ? 'Syllabus du cours' : 'Silabis Kou a'}</option>`);
+    }
+    if (courseDocs.length) {
+      opts.push(`<optgroup label="${isFr() ? 'Documents du cours' : 'Dokiman kou sa a'}">`);
+      courseDocs.forEach((b) => {
+        opts.push(`<option value="${esc(b.id)}">📄 ${esc(b.title)}</option>`);
+      });
+      opts.push('</optgroup>');
+    }
+    const otherBooks = availableBooks.filter((b) => !courseDocs.some((cd) => cd.id === b.id));
+    if (otherBooks.length) {
+      opts.push(`<optgroup label="${isFr() ? 'Livres & Bibliothèque' : 'Liv & Bibliyotèk'}">`);
+      otherBooks.forEach((b) => {
+        opts.push(`<option value="${esc(b.id)}">📚 ${esc(b.title)}</option>`);
+      });
+      opts.push('</optgroup>');
+    }
+    sel.innerHTML = opts.join('');
+    if (selectedSourceId) sel.value = selectedSourceId;
+  };
+  populateSourceSelect();
+
+  document.getElementById('asg-source-select')?.addEventListener('change', (e) => {
+    selectedSourceId = e.target.value;
+  });
+
+  document.getElementById('asg-add-source-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      toast(isFr() ? 'Lecture et indexation du document...' : 'Ap li epi endekse dokiman an...', 'info');
+      const text = await extractTextFromAnyFile(file, {
+        language: getLang(),
+        faculty: profileRef?.faculty_id || '',
+        level: profileRef?.level || 'L1',
+      });
+      if (!text) throw new Error(isFr() ? 'Aucun texte trouvé.' : 'Pa gen tèks nan fichye sa a.');
+      const { book } = await saveCourseDocumentToLibrary({
+        db,
+        userId: userRef.id,
+        courseId: assignment.course_id || null,
+        title: file.name.replace(/\.[^.]+$/, ''),
+        rawText: text,
+        docKind: 'livre',
+        facultyId: profileRef?.faculty_id || null,
+        language: getLang(),
+        mime: file.type,
+        sizeBytes: file.size,
+      });
+      availableBooks.unshift(book);
+      if (assignment.course_id) courseDocs.unshift(book);
+      selectedSourceId = book.id;
+      populateSourceSelect();
+      toast(isFr() ? 'Livre / Syllabus ajouté et sélectionné pour l’IA !' : 'Liv / Silabis ajoute epi chwazi pou IA a !', 'success');
+    } catch (err) {
+      handleError(err);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
   document.getElementById('asg-chat-send-btn')?.addEventListener('click', sendChatPrompt);
   document.getElementById('asg-chat-input')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -666,6 +769,16 @@ async function renderPage() {
         const { data: c } = await db.from('pran_not_courses').select('*').eq('id', assignment.course_id).maybeSingle();
         course = c;
       }
+      try {
+        const docsRes = await fetchAvailableBooksAndCourseDocs({ db, userId: user.id, courseId: assignment.course_id || null });
+        availableBooks = docsRes.allBooks || [];
+        courseDocs = docsRes.courseDocs || [];
+        courseSyllabusRaw = docsRes.syllabusRaw || null;
+        const preBook = getParam('book');
+        if (preBook) selectedSourceId = preBook;
+        else if (courseDocs.length) selectedSourceId = courseDocs[0].id;
+        else if (courseSyllabusRaw) selectedSourceId = '__syllabus__';
+      } catch { /* optionnel */ }
       await cacheSet(`assignment_${id}`, { assignment, course });
     } catch {
       if (cachedAsg?.assignment) {

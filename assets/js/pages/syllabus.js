@@ -12,6 +12,7 @@ import {
 } from '../utils.js';
 import { processSyllabus } from '../ai.js';
 import { cacheGet, cacheSet, cacheDel } from '../offline.js';
+import { extractTextFromAnyFile, saveCourseDocumentToLibrary, fetchAvailableBooksAndCourseDocs } from '../course-docs.js';
 
 const db = window.db;
 let userRef = null;
@@ -138,6 +139,72 @@ function renderAnalysis(analysis) {
 
   populateCourseSelect(availableCourses);
 
+  const refreshExtraDocs = async () => {
+    const listBox = document.getElementById('syl-extra-docs-list');
+    const cId = sel.value;
+    if (!listBox || !cId || !navigator.onLine) {
+      if (listBox) listBox.innerHTML = `<p class="text-xs muted mb-0">${getLang() === 'fr' ? 'Sélectionnez un cours pour voir ou ajouter ses documents.' : 'Chwazi yon kou pou w wè oswa ajoute dokiman li yo.'}</p>`;
+      return;
+    }
+    try {
+      const { courseDocs } = await fetchAvailableBooksAndCourseDocs({ db, userId: user.id, courseId: cId });
+      if (!courseDocs.length) {
+        listBox.innerHTML = `<p class="text-xs muted mb-0">${getLang() === 'fr' ? 'Aucun document ajouté pour ce cours.' : 'Poko gen dokiman ajoute pou kou sa a.'}</p>`;
+        return;
+      }
+      listBox.innerHTML = courseDocs.map((d) => `
+        <div class="row-between p-2" style="border:1px solid var(--c-border);border-radius:var(--r-md);">
+          <div class="flex-1">
+            <strong class="text-sm">${esc(d.title)}</strong>
+            <span class="badge badge-xs badge-info" style="margin-left:6px;">${esc(d.metadata?.doc_kind || 'dokiman')}</span>
+          </div>
+          <a class="btn btn-xs btn-outline" href="./course.html?id=${esc(cId)}">${getLang() === 'fr' ? 'Ouvrir cours' : 'Louvri kou'}</a>
+        </div>
+      `).join('');
+    } catch { /* ignore */ }
+  };
+
+  sel.addEventListener('change', refreshExtraDocs);
+  document.getElementById('syl-extra-doc-input')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    const cId = sel.value;
+    if (!files.length) return;
+    if (!cId) {
+      toast(t('errors.required'), 'warning');
+      e.target.value = '';
+      return;
+    }
+    try {
+      for (const file of files) {
+        const text = await extractTextFromAnyFile(file, {
+          language: getLang(),
+          faculty: profileRef?.faculty_id || '',
+          level: profileRef?.level || 'L1',
+        });
+        if (!text) continue;
+        await saveCourseDocumentToLibrary({
+          db,
+          userId: user.id,
+          courseId: cId,
+          title: file.name.replace(/\.[^.]+$/, ''),
+          rawText: text,
+          docKind: 'support',
+          facultyId: profileRef?.faculty_id || null,
+          language: getLang(),
+          mime: file.type,
+          sizeBytes: file.size,
+        });
+      }
+      toast(t('common.saved'), 'success');
+      await refreshExtraDocs();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      e.target.value = '';
+    }
+  });
+  refreshExtraDocs();
+
   if (navigator.onLine) {
     try {
       const { data: cData } = await db
@@ -149,6 +216,72 @@ function renderAnalysis(analysis) {
       if (cData?.length) {
         availableCourses = cData;
         populateCourseSelect(availableCourses);
+
+  const refreshExtraDocs = async () => {
+    const listBox = document.getElementById('syl-extra-docs-list');
+    const cId = sel.value;
+    if (!listBox || !cId || !navigator.onLine) {
+      if (listBox) listBox.innerHTML = `<p class="text-xs muted mb-0">${getLang() === 'fr' ? 'Sélectionnez un cours pour voir ou ajouter ses documents.' : 'Chwazi yon kou pou w wè oswa ajoute dokiman li yo.'}</p>`;
+      return;
+    }
+    try {
+      const { courseDocs } = await fetchAvailableBooksAndCourseDocs({ db, userId: user.id, courseId: cId });
+      if (!courseDocs.length) {
+        listBox.innerHTML = `<p class="text-xs muted mb-0">${getLang() === 'fr' ? 'Aucun document ajouté pour ce cours.' : 'Poko gen dokiman ajoute pou kou sa a.'}</p>`;
+        return;
+      }
+      listBox.innerHTML = courseDocs.map((d) => `
+        <div class="row-between p-2" style="border:1px solid var(--c-border);border-radius:var(--r-md);">
+          <div class="flex-1">
+            <strong class="text-sm">${esc(d.title)}</strong>
+            <span class="badge badge-xs badge-info" style="margin-left:6px;">${esc(d.metadata?.doc_kind || 'dokiman')}</span>
+          </div>
+          <a class="btn btn-xs btn-outline" href="./course.html?id=${esc(cId)}">${getLang() === 'fr' ? 'Ouvrir cours' : 'Louvri kou'}</a>
+        </div>
+      `).join('');
+    } catch { /* ignore */ }
+  };
+
+  sel.addEventListener('change', refreshExtraDocs);
+  document.getElementById('syl-extra-doc-input')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    const cId = sel.value;
+    if (!files.length) return;
+    if (!cId) {
+      toast(t('errors.required'), 'warning');
+      e.target.value = '';
+      return;
+    }
+    try {
+      for (const file of files) {
+        const text = await extractTextFromAnyFile(file, {
+          language: getLang(),
+          faculty: profileRef?.faculty_id || '',
+          level: profileRef?.level || 'L1',
+        });
+        if (!text) continue;
+        await saveCourseDocumentToLibrary({
+          db,
+          userId: user.id,
+          courseId: cId,
+          title: file.name.replace(/\.[^.]+$/, ''),
+          rawText: text,
+          docKind: 'support',
+          facultyId: profileRef?.faculty_id || null,
+          language: getLang(),
+          mime: file.type,
+          sizeBytes: file.size,
+        });
+      }
+      toast(t('common.saved'), 'success');
+      await refreshExtraDocs();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      e.target.value = '';
+    }
+  });
+  refreshExtraDocs();
       }
     } catch {}
   }
@@ -369,6 +502,26 @@ function renderAnalysis(analysis) {
       existingDetail.units = units;
       existingDetail.syllabus = sylRow || lastAnalysis;
       await cacheSet(`course_detail_${courseId}`, existingDetail);
+
+      // Endekse silabis la nan bibliyotèk kou a pou IA a ka chèche ladan l pou devwa ak nòt
+      const rawSylText = document.getElementById('syl-text')?.value?.trim();
+      if (rawSylText && navigator.onLine) {
+        try {
+          const courseName = document.getElementById('syl-course')?.selectedOptions?.[0]?.textContent || 'Kou';
+          await saveCourseDocumentToLibrary({
+            db,
+            userId: userRef.id,
+            courseId,
+            title: `Syllabus — ${courseName}`,
+            rawText: rawSylText,
+            docKind: 'syllabus',
+            facultyId: profileRef?.faculty_id || null,
+            language: getLang(),
+          });
+        } catch (idxErr) {
+          console.warn('[syllabus] library index warning:', idxErr);
+        }
+      }
 
       toast(t('common.saved'), 'success');
       setTimeout(() => {
