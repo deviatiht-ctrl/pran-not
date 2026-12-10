@@ -428,7 +428,7 @@ async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chose
   if (!res.simple_explanation_ht || res.simple_explanation_ht === res.simple_explanation_fr) {
     const translatedExp = await kreyolizeTextOrHtml(res.simple_explanation_fr || res.summary || rawText.slice(0, 2000), res.title_ht || res.title);
     if (translatedExp) {
-      res.simple_explanation_ht = translatedExp;
+      res.simple_explanation_ht = translatedExp.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     }
   }
   const isDateTitle = (s) => /^\s*(cours\s+du\s+|kou\s+|n[òo]t\s+)?\d{1,4}[\/\-.\s]\d{1,2}([\/\-.\s]\d{2,4})?\s*$/i.test(String(s || ''));

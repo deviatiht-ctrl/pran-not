@@ -1940,10 +1940,12 @@ async function runStructureAi(mode = 'bilingual', btnEl = null) {
       term_definitions: Array.isArray(res.term_definitions) ? res.term_definitions : [],
     };
     renderTermDefinitionsPreview(structuredData.term_definitions);
-    const bestTitle = (chosenLang === 'ht' ? (res.title_ht || res.title) : (res.title || res.title_ht)) || '';
+    const bestTitle = res.title || res.title_ht || '';
     if (bestTitle) document.getElementById('note-title').value = bestTitle;
     if (quill) {
-      const htmlToSet = (chosenLang === 'ht' && res.content_html_ht) ? res.content_html_ht : (res.content_html || res.content_html_ht);
+      // Par défaut : contenu structuré exclusivement en Français académique ;
+      // l'étudiant peut basculer vers la version Créole via le bouton dédié si souhaité.
+      const htmlToSet = res.content_html || res.content_html_ht;
       if (htmlToSet) quill.root.innerHTML = sanitizeHtml(htmlToSet);
     }
 
@@ -2013,20 +2015,28 @@ function renderStructuredExtras(st) {
   const examQa = Array.isArray(st.exam_qa) ? st.exam_qa : [];
   const profQ = Array.isArray(st.questions_for_professor) ? st.questions_for_professor : [];
 
+  const cleanPlain = (val) => String(val || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const simpleFr = cleanPlain(st.simple_explanation_fr);
+  const simpleHt = cleanPlain(st.simple_explanation_ht);
+
   box.innerHTML = `
-    <div class="row-between mb-2">
+    <div class="row-between mb-2" style="flex-wrap:wrap;gap:8px;">
       <span class="badge badge-primary font-bold">${icon('sparkles')} <span>${isFr ? 'Note Structurée Bilingue & Q&R' : 'Nòt Estriktire Biling & Q&A'}</span></span>
-      <span class="badge badge-accent font-bold">${esc(st.provider || 'AI')}</span>
+      <div class="row-wrap" style="gap:6px;align-items:center;">
+        ${st.content_html ? `<button type="button" class="btn btn-xs btn-outline" id="btn-switch-note-fr">Français</button>` : ''}
+        ${st.content_html_ht ? `<button type="button" class="btn btn-xs btn-outline" id="btn-switch-note-ht">Kreyòl</button>` : ''}
+        <span class="badge badge-accent font-bold">${esc(st.provider || 'AI')}</span>
+      </div>
     </div>
 
-    ${st.summary ? `<div class="card card-sm card-muted"><strong>${esc(t('notes.summary'))} (Français)</strong><p class="text-sm mt-1 mb-0">${esc(st.summary)}</p></div>` : ''}
-    ${st.summary_ht ? `<div class="card card-sm card-muted mt-2" style="border-left:3px solid var(--c-primary);"><strong>${isFr ? 'Résumé clair en créole' : 'Rezime Senp an Kreyòl'}</strong><div class="text-sm mt-1 mb-0" style="line-height:1.6;white-space:pre-wrap;">${renderMarkdown(st.summary_ht)}</div></div>` : ''}
+    ${st.summary ? `<div class="card card-sm card-muted"><strong>${esc(t('notes.summary'))} (Français)</strong><p class="text-sm mt-1 mb-0">${esc(cleanPlain(st.summary))}</p></div>` : ''}
+    ${st.summary_ht ? `<div class="card card-sm card-muted mt-2" style="border-left:3px solid var(--c-primary);"><strong>${isFr ? 'Résumé clair en créole' : 'Rezime Senp an Kreyòl'}</strong><div class="text-sm mt-1 mb-0" style="line-height:1.6;white-space:pre-wrap;">${renderMarkdown(cleanPlain(st.summary_ht))}</div></div>` : ''}
 
-    ${(st.simple_explanation_fr || st.simple_explanation_ht) ? `
+    ${(simpleFr || simpleHt) ? `
       <div class="card card-sm mt-2" style="background:var(--c-surface-soft);border-left:4px solid var(--c-accent);">
         <strong>💡 ${isFr ? 'Explication Simple Intégrée (Français & Créole)' : 'Eksplikasyon Senp Entegre (Fransè & Kreyòl)'}</strong>
-        ${st.simple_explanation_fr ? `<p class="text-sm mt-1 mb-1"><strong>FR :</strong> ${esc(st.simple_explanation_fr)}</p>` : ''}
-        ${st.simple_explanation_ht ? `<p class="text-sm mb-0"><strong>HT :</strong> ${esc(st.simple_explanation_ht)}</p>` : ''}
+        ${simpleFr ? `<p class="text-sm mt-1 mb-1"><strong>FR :</strong> ${esc(simpleFr)}</p>` : ''}
+        ${simpleHt ? `<p class="text-sm mb-0"><strong>HT :</strong> ${esc(simpleHt)}</p>` : ''}
       </div>` : ''}
 
     ${examQa.length ? `
@@ -2049,6 +2059,16 @@ function renderStructuredExtras(st) {
     ${implied.length ? `<div class="ai-suggestion mt-2"><div class="ai-suggestion-label">${icon('sparkles')}<span>${esc(t('notes.implied_title'))} — ${esc(t('notes.implied_badge'))}</span></div><ul class="text-sm mt-1 mb-0">${implied.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     ${keywords.length ? `<div class="row-wrap mt-2">${keywords.map((k) => `<span class="badge">${esc(k)}</span>`).join('')}</div>` : ''}`;
   icons(box);
+  box.querySelector('#btn-switch-note-fr')?.addEventListener('click', () => {
+    if (quill && st.content_html) quill.root.innerHTML = sanitizeHtml(st.content_html);
+    if (st.title) document.getElementById('note-title').value = st.title;
+    saveDraftToStorage();
+  });
+  box.querySelector('#btn-switch-note-ht')?.addEventListener('click', () => {
+    if (quill && st.content_html_ht) quill.root.innerHTML = sanitizeHtml(st.content_html_ht);
+    if (st.title_ht) document.getElementById('note-title').value = st.title_ht;
+    saveDraftToStorage();
+  });
 }
 
 /* ------------------------------------------------------------------
