@@ -610,11 +610,11 @@ ${safeRaw.slice(0, 16000)}`;
       ? cleanedHtml
       : (partialEdge?.content_html || '');
 
-    if (finalContentHtml || parsedMeta?.summary || parsedMeta?.title) {
+    if (finalContentHtml || parsedMeta?.summary || parsedMeta?.title || partialEdge?.summary || partialEdge?.title) {
       const merged = {
         ...(partialEdge || {}),
         ...(parsedMeta || {}),
-        content_html: finalContentHtml || `<h2>${parsedMeta?.title || 'Notes de Cours'}</h2><p>${parsedMeta?.summary || safeRaw.slice(0, 1500)}</p>`,
+        content_html: finalContentHtml || `<h2>${parsedMeta?.title || partialEdge?.title || 'Notes de Cours'}</h2><p>${parsedMeta?.summary || partialEdge?.summary || safeRaw.slice(0, 1500)}</p>`,
         title: parsedMeta?.title || partialEdge?.title || 'Notes de Cours Universitaires',
         title_ht: parsedMeta?.title_ht || partialEdge?.title_ht || '',
         summary: parsedMeta?.summary || partialEdge?.summary || '',
@@ -656,6 +656,9 @@ ${safeRaw.slice(0, 16000)}`;
         provider: htmlRes?.provider || metaRes?.provider || partialEdge?.provider || 'gemini-fallback',
       };
     }
+    lastError = new Error(
+      `empty_split_response(edge=${partialEdge ? Object.keys(partialEdge).join(',') : 'none'}; htmlLen=${cleanedHtml.length}; htmlReply=${String(htmlRes?.reply || '').slice(0, 80)}; metaReply=${String(metaRes?.reply || '').slice(0, 80)})`
+    );
   } catch (fallbackErr) {
     lastError = fallbackErr;
     console.warn('[ai] tutor edge note processing fallback failed:', fallbackErr);

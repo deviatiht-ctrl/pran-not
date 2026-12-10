@@ -2028,6 +2028,7 @@ function renderStructuredExtras(st) {
         <span class="badge badge-accent font-bold">${esc(st.provider || 'AI')}</span>
       </div>
     </div>
+    ${st.fallbackReason ? `<div class="text-xs text-muted mb-2" style="word-break:break-word;">Diag: ${esc(st.fallbackReason)}</div>` : ''}
 
     ${st.summary ? `<div class="card card-sm card-muted"><strong>${esc(t('notes.summary'))} (Français)</strong><p class="text-sm mt-1 mb-0">${esc(cleanPlain(st.summary))}</p></div>` : ''}
     ${st.summary_ht ? `<div class="card card-sm card-muted mt-2" style="border-left:3px solid var(--c-primary);"><strong>${isFr ? 'Résumé clair en créole' : 'Rezime Senp an Kreyòl'}</strong><div class="text-sm mt-1 mb-0" style="line-height:1.6;white-space:pre-wrap;">${renderMarkdown(cleanPlain(st.summary_ht))}</div></div>` : ''}
