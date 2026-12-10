@@ -419,10 +419,8 @@ async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chose
   if (res.simple_explanation_ht) res.simple_explanation_ht = stripTags(res.simple_explanation_ht);
   if (res.summary_ht) res.summary_ht = stripTags(res.summary_ht);
 
-  if (!res.content_html_ht || res.content_html_ht === res.content_html) {
-    const kreyolHtml = await kreyolizeTextOrHtml(res.content_html || rawText, res.title_ht || res.title).catch(() => '');
-    if (kreyolHtml) res.content_html_ht = kreyolHtml;
-    else if (res.content_html) res.content_html_ht = '';
+  if (res.content_html_ht && res.content_html_ht === res.content_html) {
+    res.content_html_ht = '';
   }
   if (!res.summary_ht || res.summary_ht.length > 560 || res.summary_ht === res.summary) {
     const translatedSum = await kreyolizeTextOrHtml(res.summary || rawText.slice(0, 2000), res.title_ht || res.title).catch(() => '');
@@ -575,34 +573,52 @@ ${cleanHighlighted.length ? `Mots soulignés à définir dans "term_definitions"
 Texte brut du cours :
 ${safeRaw.slice(0, 16000)}`;
 
-    const [htmlRes, metaRes] = await Promise.all([
-      needsHtml
-        ? callEdge('tutor', {
-            message: htmlPrompt,
-            mode: 'standard',
-            scope: 'global',
-            contextType: 'general',
-            faculty: faculty || 'autre',
-            level: level || 'L1',
-            language: 'fr',
-            saveHistory: false,
-          }).catch((e) => { lastError = e; return null; })
-        : Promise.resolve(null),
-      needsMeta
-        ? callEdge('tutor', {
-            message: metaPrompt,
-            mode: 'simple',
-            scope: 'global',
-            contextType: 'general',
-            faculty: faculty || 'autre',
-            level: level || 'L1',
-            language: 'fr',
-            saveHistory: false,
-          }).catch((e) => { lastError = e; return null; })
-        : Promise.resolve(null),
-    ]);
+    let htmlRes = null;
+    if (needsHtml) {
+      htmlRes = await callEdge('tutor', {
+        message: htmlPrompt,
+        mode: 'standard',
+        scope: 'global',
+        contextType: 'general',
+        faculty: faculty || 'autre',
+        level: level || 'L1',
+        language: 'fr',
+        saveHistory: false,
+      }).catch((e) => { lastError = e; return null; });
+    }
 
-    const cleanedHtml = htmlRes?.reply ? cleanHtmlOutput(htmlRes.reply) : '';
+    let cleanedHtml = htmlRes?.reply ? cleanHtmlOutput(htmlRes.reply) : '';
+
+    // Repli supplémentaire via ai-gateway (correct_text) si tutor a échoué ou tronqué le HTML
+    if (needsHtml && cleanedHtml.replace(/<[^>]+>/g, ' ').trim().length < 250) {
+      const gwHtmlRes = await aiGateway({
+        task: 'correct_text',
+        faculty: faculty || 'autre',
+        level: level || 'L1',
+        language: 'fr',
+        payload: { rawText: safeRaw },
+      }).catch((e) => { lastError = e; return null; });
+      const gwText = String(gwHtmlRes?.result?.text || gwHtmlRes?.text || '').trim();
+      if (gwText.length >= 250) {
+        const paras = gwText.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+        cleanedHtml = `<h2>1. Notes de Cours Structurées</h2>${paras.map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')}`;
+        if (!htmlRes) htmlRes = { provider: gwHtmlRes?.provider || 'ai-gateway' };
+      }
+    }
+
+    let metaRes = null;
+    if (needsMeta) {
+      metaRes = await callEdge('tutor', {
+        message: metaPrompt,
+        mode: 'simple',
+        scope: 'global',
+        contextType: 'general',
+        faculty: faculty || 'autre',
+        level: level || 'L1',
+        language: 'fr',
+        saveHistory: false,
+      }).catch((e) => { lastError = e; return null; });
+    }
     const rawParsedMeta = metaRes?.reply ? cleanAndParseJsonClient(metaRes.reply) : null;
     const parsedMeta = Array.isArray(rawParsedMeta) ? rawParsedMeta[0] : rawParsedMeta;
 

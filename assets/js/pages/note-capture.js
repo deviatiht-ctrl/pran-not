@@ -17,7 +17,7 @@ import {
   loadScript, loadStyle, CDN, sanitizeHtml, htmlToText, promptDialog, formatDuration, pageEnter, debounce,
   renderMarkdown, openModal, confirmDialog,
 } from '../utils.js';
-import { ocrBoard, transcribeAudio, processNote, askTutor, correctRawTextSense, generateProfessorQuestions } from '../ai.js';
+import { ocrBoard, transcribeAudio, processNote, askTutor, correctRawTextSense, generateProfessorQuestions, kreyolizeTextOrHtml } from '../ai.js';
 import { enqueue, isDataSaver, cacheGet, cacheSet, cacheDel, isNetworkError } from '../offline.js';
 
 const db = window.db;
@@ -2024,7 +2024,7 @@ function renderStructuredExtras(st) {
       <span class="badge badge-primary font-bold">${icon('sparkles')} <span>${isFr ? 'Note Structurée Bilingue & Q&R' : 'Nòt Estriktire Biling & Q&A'}</span></span>
       <div class="row-wrap" style="gap:6px;align-items:center;">
         ${st.content_html ? `<button type="button" class="btn btn-xs btn-outline" id="btn-switch-note-fr">Français</button>` : ''}
-        ${st.content_html_ht ? `<button type="button" class="btn btn-xs btn-outline" id="btn-switch-note-ht">Kreyòl</button>` : ''}
+        ${(st.content_html_ht || st.content_html) ? `<button type="button" class="btn btn-xs btn-outline" id="btn-switch-note-ht">Kreyòl</button>` : ''}
         <span class="badge badge-accent font-bold">${esc(st.provider || 'AI')}</span>
       </div>
     </div>
@@ -2065,10 +2065,24 @@ function renderStructuredExtras(st) {
     if (st.title) document.getElementById('note-title').value = st.title;
     saveDraftToStorage();
   });
-  box.querySelector('#btn-switch-note-ht')?.addEventListener('click', () => {
-    if (quill && st.content_html_ht) quill.root.innerHTML = sanitizeHtml(st.content_html_ht);
-    if (st.title_ht) document.getElementById('note-title').value = st.title_ht;
-    saveDraftToStorage();
+  box.querySelector('#btn-switch-note-ht')?.addEventListener('click', async () => {
+    const htBtn = box.querySelector('#btn-switch-note-ht');
+    if (!st.content_html_ht && st.content_html) {
+      setLoading(htBtn, true);
+      try {
+        const translated = await kreyolizeTextOrHtml(st.content_html, st.title_ht || st.title);
+        if (translated) st.content_html_ht = translated;
+      } finally {
+        setLoading(htBtn, false);
+      }
+    }
+    if (quill && st.content_html_ht) {
+      quill.root.innerHTML = sanitizeHtml(st.content_html_ht);
+      if (st.title_ht) document.getElementById('note-title').value = st.title_ht;
+      saveDraftToStorage();
+    } else {
+      toast(isFr ? 'Traduction créole indisponible pour le moment.' : 'Tradiksyon Kreyòl la pa disponib kounye a.', 'warning');
+    }
   });
 }
 
