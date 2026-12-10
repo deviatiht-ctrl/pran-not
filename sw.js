@@ -7,7 +7,7 @@
    - Déclenchement synchronisation Background Sync
    ===================================================================== */
 
-const CACHE_NAME = 'prannot-shell-v58';
+const CACHE_NAME = 'prannot-shell-v59';
 const PRECACHE_LOCAL = [
   './',
   './index.html',

@@ -472,8 +472,19 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
       : (res?.['0'] && typeof res['0'] === 'object'
         ? { ...res, ...res['0'] }
         : (res?.result && typeof res.result === 'object' ? { ...res, ...res.result } : res));
-    if (candidate && (candidate.content_html || candidate.title || candidate.summary)) {
+    if (candidate && !candidate.content_html) {
+      candidate.content_html = candidate.html || candidate.body || candidate.structured_html || candidate.content || '';
+    }
+    const hasRichContentHtml = Boolean(
+      candidate?.content_html && String(candidate.content_html).replace(/<[^>]+>/g, ' ').trim().length >= 120
+    );
+    const hasExamQa = Array.isArray(candidate?.exam_qa) && candidate.exam_qa.length > 0;
+    const hasSimpleFr = Boolean(candidate?.simple_explanation_fr && String(candidate.simple_explanation_fr).trim().length >= 30);
+    if (candidate && hasRichContentHtml && hasExamQa && hasSimpleFr) {
       return await finalizeBilingualNoteFields(candidate, rawText, cleanHighlighted, chosenLang);
+    }
+    if (candidate && (candidate.title || candidate.summary)) {
+      lastError = candidate; // Conserver les champs utiles (titre, résumé, inférences) pour fusionner avec tutor
     }
   } catch (err) {
     lastError = err;
@@ -558,22 +569,36 @@ ${String(rawText || '').slice(0, 18000)}`;
     const rawParsed = cleanAndParseJsonClient(reply);
     const parsed = Array.isArray(rawParsed) ? rawParsed[0] : rawParsed;
     if (parsed && (parsed.content_html || parsed.summary || parsed.title)) {
-      if (!parsed.content_text && parsed.content_html) {
-        parsed.content_text = parsed.content_html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const partialEdge = (lastError && typeof lastError === 'object' && !(lastError instanceof Error)) ? lastError : {};
+      const merged = {
+        ...partialEdge,
+        ...parsed,
+        title: parsed.title || partialEdge.title,
+        title_ht: parsed.title_ht || partialEdge.title_ht,
+        summary: parsed.summary || partialEdge.summary,
+        summary_ht: parsed.summary_ht || partialEdge.summary_ht,
+        simple_explanation_fr: parsed.simple_explanation_fr || partialEdge.simple_explanation_fr,
+        simple_explanation_ht: parsed.simple_explanation_ht || partialEdge.simple_explanation_ht,
+        implied_points: (Array.isArray(partialEdge.implied_points) && partialEdge.implied_points.length)
+          ? partialEdge.implied_points
+          : (parsed.implied_points || []),
+      };
+      if (!merged.content_text && merged.content_html) {
+        merged.content_text = merged.content_html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       }
-      await finalizeBilingualNoteFields(parsed, rawText, cleanHighlighted, chosenLang);
-      if (!parsed.simple_explanation_fr) {
-        parsed.simple_explanation_fr = parsed.summary || 'Explication synthétique et détaillée du cours pour révision.';
+      await finalizeBilingualNoteFields(merged, rawText, cleanHighlighted, chosenLang);
+      if (!merged.simple_explanation_fr) {
+        merged.simple_explanation_fr = merged.summary || 'Explication synthétique et détaillée du cours pour révision.';
       }
-      if (!parsed.simple_explanation_ht) {
-        parsed.simple_explanation_ht = makeSimpleCreoleSummary(parsed.summary_ht || parsed.summary || rawText, parsed.title_ht || parsed.title);
+      if (!merged.simple_explanation_ht) {
+        merged.simple_explanation_ht = makeSimpleCreoleSummary(merged.summary_ht || merged.summary || rawText, merged.title_ht || merged.title);
       }
-      if (!Array.isArray(parsed.exam_qa) || !parsed.exam_qa.length) {
-        const titleRef = parsed.title || 'Cours';
-        parsed.exam_qa = [
+      if (!Array.isArray(merged.exam_qa) || !merged.exam_qa.length) {
+        const titleRef = merged.title || 'Cours';
+        merged.exam_qa = [
           {
             question: `Quels sont les concepts fondamentaux et principes majeurs exposés dans la leçon sur "${titleRef}" ?`,
-            answer: `La leçon articule les points cardinaux suivants : ${(parsed.takeaways || []).slice(0, 3).join(' ; ') || parsed.summary || 'définitions clés et méthode d\'analyse'}.`,
+            answer: `La leçon articule les points cardinaux suivants : ${(merged.takeaways || []).slice(0, 3).join(' ; ') || merged.summary || 'définitions clés et méthode d\'analyse'}.`,
             explanation: `À l'évaluation, le professeur vérifie la rigueur terminologique et la précision des exemples cités.`
           },
           {
@@ -583,7 +608,7 @@ ${String(rawText || '').slice(0, 18000)}`;
           }
         ];
       }
-      return { ok: true, ...parsed, provider: tutorRes?.provider || 'gemini-fallback' };
+      return { ok: true, ...merged, provider: tutorRes?.provider || partialEdge.provider || 'gemini-fallback' };
     }
   } catch (fallbackErr) {
     lastError = fallbackErr;
