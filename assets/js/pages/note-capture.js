@@ -1927,7 +1927,7 @@ async function runStructureAi(mode = 'bilingual', btnEl = null) {
       faculty: profileRef?.faculty_id || 'autre',
       level: profileRef?.level || 'L1',
       courses: coursesList,
-      mode: 'bilingual',
+      mode: 'bilingual_v2',
     });
     structuredData = {
       ...res,

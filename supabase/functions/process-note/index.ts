@@ -83,7 +83,6 @@ Retourne STRICTEMENT ce JSON :
   "title_ht": "Tit kout, klè e presi nan seyans la (an Kreyòl)",
   "summary": "Résumé clair et structuré en 2 à 3 paragraphes complets (Français)",
   "summary_ht": "Rezime kout, senp e trè fasil pou konprann an 4 a 6 fraz klè (Kreyòl Ayisyen)",
-  "verbatim_raw": "Retranscription nettoyée des passages clés du professeur",
   "content_html": "HTML complet et riche en Français universitaire soigné",
   "content_html_ht": "HTML konplè ki ekri 100% an Kreyòl Ayisyen natif natal san okenn fraz an fransè",
   "simple_explanation_fr": "Explication simple, fluide, sans jargon pour révision rapide",
@@ -138,7 +137,8 @@ ${rawText.slice(0, 22000)}`;
       cacheKeyPayload: { rawText: rawText.slice(0, 22000), mode, language },
     });
 
-    const structured = out.result as Record<string, unknown>;
+    const rawOut = Array.isArray(out.result) ? out.result[0] : out.result;
+    const structured = (rawOut && typeof rawOut === 'object' ? rawOut : {}) as Record<string, unknown>;
     const validCourseId = courses.some((c: { id: string }) => c.id === structured?.suggested_course_id)
       ? String(structured.suggested_course_id)
       : null;

@@ -414,21 +414,26 @@ Retourne STRICTEMENT un tableau JSON valide (sans texte avant ni après) :
 }
 
 async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chosenLang) {
+  const stripTags = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (res.simple_explanation_fr) res.simple_explanation_fr = stripTags(res.simple_explanation_fr);
+  if (res.simple_explanation_ht) res.simple_explanation_ht = stripTags(res.simple_explanation_ht);
+  if (res.summary_ht) res.summary_ht = stripTags(res.summary_ht);
+
   if (!res.content_html_ht || res.content_html_ht === res.content_html) {
-    const kreyolHtml = await kreyolizeTextOrHtml(res.content_html || rawText, res.title_ht || res.title);
+    const kreyolHtml = await kreyolizeTextOrHtml(res.content_html || rawText, res.title_ht || res.title).catch(() => '');
     if (kreyolHtml) res.content_html_ht = kreyolHtml;
     else if (res.content_html) res.content_html_ht = '';
   }
   if (!res.summary_ht || res.summary_ht.length > 560 || res.summary_ht === res.summary) {
-    const translatedSum = await kreyolizeTextOrHtml(res.summary || rawText.slice(0, 2000), res.title_ht || res.title);
+    const translatedSum = await kreyolizeTextOrHtml(res.summary || rawText.slice(0, 2000), res.title_ht || res.title).catch(() => '');
     res.summary_ht = translatedSum
-      ? translatedSum.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+      ? stripTags(translatedSum)
       : makeSimpleCreoleSummary(res.summary_ht || res.summary || rawText, res.title_ht || res.title);
   }
   if (!res.simple_explanation_ht || res.simple_explanation_ht === res.simple_explanation_fr) {
-    const translatedExp = await kreyolizeTextOrHtml(res.simple_explanation_fr || res.summary || rawText.slice(0, 2000), res.title_ht || res.title);
+    const translatedExp = await kreyolizeTextOrHtml(res.simple_explanation_fr || res.summary || rawText.slice(0, 2000), res.title_ht || res.title).catch(() => '');
     if (translatedExp) {
-      res.simple_explanation_ht = translatedExp.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      res.simple_explanation_ht = stripTags(translatedExp);
     }
   }
   const isDateTitle = (s) => /^\s*(cours\s+du\s+|kou\s+|n[òo]t\s+)?\d{1,4}[\/\-.\s]\d{1,2}([\/\-.\s]\d{2,4})?\s*$/i.test(String(s || ''));
@@ -439,7 +444,7 @@ async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chose
     res.title_ht = String(res.keywords[0]);
   }
   if (cleanHighlighted.length && (!Array.isArray(res.term_definitions) || !res.term_definitions.length)) {
-    res.term_definitions = await defineHighlightedTerms({ terms: cleanHighlighted, contextText: rawText, language: chosenLang });
+    res.term_definitions = await defineHighlightedTerms({ terms: cleanHighlighted, contextText: rawText, language: chosenLang }).catch(() => []);
   }
   return res;
 }
@@ -462,8 +467,13 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
       noteId,
       mode,
     });
-    if (res && (res.content_html || res.title || res.summary)) {
-      return await finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chosenLang);
+    const candidate = Array.isArray(res)
+      ? res[0]
+      : (res?.['0'] && typeof res['0'] === 'object'
+        ? { ...res, ...res['0'] }
+        : (res?.result && typeof res.result === 'object' ? { ...res, ...res.result } : res));
+    if (candidate && (candidate.content_html || candidate.title || candidate.summary)) {
+      return await finalizeBilingualNoteFields(candidate, rawText, cleanHighlighted, chosenLang);
     }
   } catch (err) {
     lastError = err;
@@ -480,76 +490,58 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
 
     const fallbackPrompt = `Tu es l'analyste académique d'élite de Pran Nòt pour les étudiants universitaires en Haïti.
 MISSION CRUCIALE :
-Analyse et structure ce cours fidèlement dans une version bilingue complète (Français académique ET Kreyòl Ayisyen).
-L'étudiant a besoin de comprendre profondément le cours avec facilité pour réussir ses examens universitaires.
+Nettoie cette retranscription brute (qui contient du bruit oral, des répétitions et du code-switching français/créole) et produis une fiche de cours universitaire EXHAUSTIVE et RIGOUREUSE exclusivement en Français académique pour "content_html", avec des explications simples et un résumé clair en créole.
 
 EXIGENCES FONDAMENTALES :
-1. "summary" (Français) : Rédige un RÉSUMÉ ACADÉMIQUE STRUCTURÉ en 2 à 3 paragraphes complets (8 à 14 lignes au total). Développe le contexte, les concepts clés et les conclusions indispensables.
-2. "summary_ht" (Kreyòl) : REZIME KOUT, SENP E TRÈ FASIL POU KONPRANN an Kreyòl Ayisyen (4 a 6 fraz klè oswa 2 ti paragraf ak pwen kle). PIGA OU FÈ YON GWO TÈKS LONG KONPLIKE ! Elèv la dwe konprann lide prensipal yo touswit an 30 segonn nan yon Kreyòl natirèl avèk egzanp konkrè.
-3. "content_html" (Français) : HTML complet, riche et rigoureux avec <h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote>.
-4. "content_html_ht" (Kreyòl) : VÈSYON ENTIÈMAN AN VRÈ KREYÒL AYISYEN NATIF NATAL (òtograf ofisyèl). PIGA OU KITE FRAZ OSWA PARAGRAF AN FRANSÈ LADAN L ! Tout eksplikasyon, analiz ak egzanp yo dwe tradui epi devlope an Kreyòl klè pou etidyan an ka metrize kou a an Kreyòl. Seuls les noms d'auteurs et formules restent inchangés.
-5. "simple_explanation_fr" : Explication simple, étape par étape, sans jargon technique inutile, avec des exemples clairs.
-6. "simple_explanation_ht" : Eksplikasyon senp, vivan, etap pa etap san mo difisil an Kreyòl pou etidyan an konprann lespri kou a touswit.
-7. "exam_qa" : Tableau de 3 à 5 questions probables d'examen avec réponses modèles rédigées et critères d'évaluation.
-8. "questions_for_professor" : 3 à 4 questions stimulantes et pertinentes à poser au professeur.
-9. Conserve TOUS les noms d'auteurs, théories, articles de loi, formules mathématiques ou médicales cités.
+1. "title" : Titre thématique précis en Français (JAMAIS une date ni les premiers mots bruts).
+2. "summary" (Français) : Résumé académique structuré en 2 paragraphes complets.
+3. "summary_ht" (Kreyòl) : Rezime kout, klè e fasil pou konprann an 4 a 6 fraz Kreyòl Ayisyen natif natal (SANS balises HTML).
+4. "content_html" (Français) : HTML riche et complet EXCLUSIVEMENT en Français universitaire soigné, structuré avec :
+   - <h2>1. Introduction & Contexte du Cours</h2>
+   - <h2>2. Développements Principaux & Notions Clés</h2> (avec <h3>)
+   - <h2>3. Auteurs, Textes & Articles de Référence</h2>
+   - <h2>4. Exemples Pratiques & Cas Concrets</h2>
+   - <h2>5. Points Essentiels à Maîtriser pour l'Examen</h2> (<ul><li>...)
+5. "simple_explanation_fr" : Explication simple en texte brut (SANS balises HTML) étape par étape sans jargon.
+6. "simple_explanation_ht" : Eksplikasyon senp an tèks brit (SAN baliz HTML) an Kreyòl Ayisyen natif natal.
+7. "exam_qa" : 3 à 4 questions probables d'examen avec réponses modèles complètes et critères d'évaluation.
+8. "questions_for_professor" : 3 questions pertinentes à poser au professeur.
+9. Conserve TOUS les noms propres, auteurs, formules, articles de loi (ex: Art. 65, 66, 67, 128, 185) et chiffres cités. Élimine le bruit de micro/bavardage hors-sujet.
 
 ${courseListHint}
 
 Retourne STRICTEMENT un seul objet JSON valide sans aucun texte avant ou après :
 {
-  "title": "Titre académique précis du cours (Français)",
-  "title_ht": "Tit akademik klè kou a (Kreyòl)",
-  "summary": "Résumé académique clair et structuré en 2 à 3 paragraphes complets (Français)",
-  "summary_ht": "Rezime kout, senp e trè fasil pou konprann an 4 a 6 fraz klè (Kreyòl Ayisyen)",
-  "content_html": "HTML riche et soigné en Français universitaire avec <h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote>",
-  "content_html_ht": "HTML konplè ki ekri 100% an Kreyòl Ayisyen natif natal san okenn fraz an fransè",
-  "content_text": "Texte intégral rédigé sans balises HTML",
-  "simple_explanation_fr": "Explication simple, limpide, pédagogique, étape par étape sans jargon inutile avec des analogies concrètes pour comprendre immédiatement le cours",
-  "simple_explanation_ht": "Eksplikasyon senp, vivan, etap pa etap san mo difisil an Kreyòl ak egzanp konkrè pou etidyan an ka konprann sans kou a touswit",
+  "title": "Titre thématique précis du cours (Français)",
+  "title_ht": "Tit tematik klè kou a (Kreyòl)",
+  "summary": "Résumé académique structuré en 2 paragraphes (Français)",
+  "summary_ht": "Rezime kout e klè an 4 a 6 fraz (Kreyòl Ayisyen, sans HTML)",
+  "content_html": "HTML riche et complet EXCLUSIVEMENT en Français universitaire",
+  "simple_explanation_fr": "Explication simple en texte brut sans HTML (Français)",
+  "simple_explanation_ht": "Eksplikasyon senp an tèks brit san HTML (Kreyòl)",
   "exam_qa": [
     {
-      "question": "Question d'examen probable 1",
-      "answer": "Réponse modèle détaillée et rigoureuse",
-      "explanation": "Critères d'évaluation du professeur et pièges à éviter"
-    },
-    {
-      "question": "Question d'examen probable 2",
-      "answer": "Réponse modèle détaillée et rigoureuse",
-      "explanation": "Critères d'évaluation du professeur et pièges à éviter"
-    },
-    {
-      "question": "Question d'examen probable 3",
-      "answer": "Réponse modèle détaillée et rigoureuse",
-      "explanation": "Critères d'évaluation du professeur et pièges à éviter"
+      "question": "Question d'examen probable",
+      "answer": "Réponse modèle détaillée",
+      "explanation": "Critères de notation et pièges à éviter"
     }
   ],
-  "takeaways": ["Point clé d'examen 1", "Point clé 2", "Point clé 3", "Point clé 4", "Point clé 5"],
+  "takeaways": ["Point clé d'examen 1", "Point clé 2", "Point clé 3", "Point clé 4"],
   "keywords": ["Terme 1", "Terme 2", "Terme 3", "Terme 4", "Terme 5"],
-  "homework": [
-    { "title": "Travail ou devoir", "description": "Consignes données" }
-  ],
+  "homework": [],
   "questions_for_professor": [
     {
-      "question": "Question académique précise à poser au professeur",
-      "purpose": "Pourquoi cette question éclaire un point subtil",
-      "hint": "Ce qu'il faut écouter dans la réponse"
+      "question": "Question académique précise",
+      "purpose": "Pourquoi cette question est utile",
+      "hint": "Élément clé à écouter"
     }
   ],
-  "term_definitions": [
-    {
-      "term": "Mot souligné",
-      "definition_fr": "Définition en français",
-      "explanation_fr": "Explication simple avec exemple en français",
-      "definition_ht": "Definisyon an Kreyòl",
-      "explanation_ht": "Eksplikasyon senp ak egzanp an Kreyòl"
-    }
-  ],
+  "term_definitions": [],
   "suggested_course_id": null
 }
-${cleanHighlighted.length ? `\nMOTS SOULIGNÉS PAR L'ÉTUDIANT À DÉFINIR ET EXPLIQUER DANS "term_definitions" : ${cleanHighlighted.join(', ')}\n` : ''}
+${cleanHighlighted.length ? `\nMOTS SOULIGNÉS À DÉFINIR DANS "term_definitions" : ${cleanHighlighted.join(', ')}\n` : ''}
 Texte brut du cours :
-${String(rawText || '').slice(0, 24000)}`;
+${String(rawText || '').slice(0, 18000)}`;
 
     const tutorRes = await callEdge('tutor', {
       message: fallbackPrompt,
@@ -563,7 +555,8 @@ ${String(rawText || '').slice(0, 24000)}`;
     });
 
     const reply = tutorRes?.reply || '';
-    const parsed = cleanAndParseJsonClient(reply);
+    const rawParsed = cleanAndParseJsonClient(reply);
+    const parsed = Array.isArray(rawParsed) ? rawParsed[0] : rawParsed;
     if (parsed && (parsed.content_html || parsed.summary || parsed.title)) {
       if (!parsed.content_text && parsed.content_html) {
         parsed.content_text = parsed.content_html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

@@ -594,6 +594,12 @@ RÈGLE STRICTE DE NON-BIAIS : N'oriente JAMAIS tes réponses vers le droit ou la
           const repaired = await invoke(repairPrompt);
           finalResult = sanitizeJsonEmojis(extractJson(repaired.text));
         }
+        if (Array.isArray(finalResult) && finalResult.length && typeof finalResult[0] === 'object') {
+          finalResult = finalResult[0];
+        }
+        if (!finalResult || typeof finalResult !== 'object' || Array.isArray(finalResult) || Object.keys(finalResult as Record<string, unknown>).length === 0) {
+          throw new Error('empty_json_output');
+        }
       } else {
         finalResult = { text: stripEmojis(resp.text) };
       }
