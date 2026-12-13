@@ -1635,10 +1635,19 @@ function bindActions() {
 
   document.getElementById('btn-share-note')?.addEventListener('click', async () => {
     try {
-      const { data: groups } = await db.from('pran_not_study_groups').select('id, name');
+      let groups;
+      let viaNetwork = true;
+      const { data: netGroups, error: netErr } = await db.rpc('pran_not_my_groups');
+      if (netErr) {
+        viaNetwork = false;
+        const { data } = await db.from('pran_not_study_groups').select('id, name');
+        groups = data || [];
+      } else {
+        groups = (netGroups || []).map((g) => ({ id: g.id, name: g.kind === 'direct' ? `💬 ${g.peer?.full_name || ''}` : g.name }));
+      }
       if (!groups?.length) {
-        toast(isFr ? 'Créez ou rejoignez d\'abord un groupe d\'étude dans le Planificateur.' : 'Kreye oswa antre nan yon gwoup etid anvan nan Planifikatè.', 'info', {
-          action: { label: t('nav.planner'), onClick: () => { location.href = appUrl('pages/planner.html'); } },
+        toast(isFr ? 'Créez ou rejoignez d\'abord un groupe dans le Réseau.' : 'Kreye oswa antre nan yon gwoup anvan nan Rezo a.', 'info', {
+          action: { label: t('nav.network'), onClick: () => { location.href = appUrl('pages/network.html'); } },
         });
         return;
       }
@@ -1660,9 +1669,11 @@ function bindActions() {
       m.el.querySelector('#sh-ok').addEventListener('click', async () => {
         const groupId = m.el.querySelector('#sh-group').value;
         const permission = m.el.querySelector('#sh-perm').value;
-        const { error } = await db.from('pran_not_shared_items').upsert({
-          group_id: groupId, shared_by: userRef.id, item_type: 'note', item_id: note.id, permission,
-        }, { onConflict: 'group_id,item_type,item_id' });
+        const { error } = viaNetwork
+          ? await db.rpc('pran_not_share_to_group', { p_group: groupId, p_type: 'note', p_item: note.id, p_permission: permission, p_comment: null })
+          : await db.from('pran_not_shared_items').upsert({
+            group_id: groupId, shared_by: userRef.id, item_type: 'note', item_id: note.id, permission,
+          }, { onConflict: 'group_id,item_type,item_id' });
         if (error) handleError(error);
         else { toast(t('common.saved'), 'success'); m.close(); }
       });

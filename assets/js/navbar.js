@@ -62,6 +62,7 @@ export async function initAppChrome({
     { key: 'library', href: 'pages/library.html', icon: 'library', label: t('nav.library') },
     { key: 'review', href: 'pages/review.html', icon: 'layers', label: t('nav.review') },
     { key: 'courses', href: 'pages/courses.html', icon: 'book-open', label: t('nav.courses') },
+    { key: 'network', href: 'pages/network.html', icon: 'waypoints', label: t('nav.network') },
     { key: 'tests', href: 'pages/tests.html', icon: 'check-circle-2', label: t('nav.tests') },
     { key: 'assignments', href: 'pages/assignments.html', icon: 'clipboard-list', label: t('nav.assignments') },
   ];
@@ -162,8 +163,8 @@ export async function initAppChrome({
     mobNav.setAttribute('aria-label', t('nav.mobile_label'));
     document.body.appendChild(mobNav);
   }
-  const isMoreActive = ['assignments', 'tests', 'planner', 'library', 'progress', 'feedback'].includes(active)
-    || isCurrent('assignments.html') || isCurrent('assignment.html') || isCurrent('tests.html') || isCurrent('test-session.html') || isCurrent('planner.html') || isCurrent('feedback.html');
+  const isMoreActive = ['assignments', 'tests', 'planner', 'library', 'progress', 'feedback', 'network'].includes(active)
+    || isCurrent('network.html') || isCurrent('group.html') || isCurrent('assignments.html') || isCurrent('assignment.html') || isCurrent('tests.html') || isCurrent('test-session.html') || isCurrent('planner.html') || isCurrent('feedback.html');
 
   const mobTabs = [
     { key: 'dashboard', href: 'pages/dashboard.html', icon: 'home', label: t('nav.home') },
@@ -189,6 +190,7 @@ export async function initAppChrome({
 
   document.getElementById('mob-more-btn')?.addEventListener('click', () => {
     const moreItems = [
+      { href: 'pages/network.html', icon: 'waypoints', label: t('nav.network'), desc: t('nav.network_desc') },
       { href: 'pages/assignments.html', icon: 'clipboard-list', label: t('nav.assignments'), desc: t('nav.assignments_desc') },
       { href: 'pages/tests.html', icon: 'check-circle-2', label: t('nav.tests'), desc: t('nav.tests_desc') },
       { href: 'pages/planner.html', icon: 'calendar', label: t('nav.planner'), desc: t('nav.planner_desc') },

@@ -7,6 +7,7 @@ import { requireAuth, updateProfile, appUrl } from '../auth.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { ensureFooter } from '../navbar.js';
 import { icons, icon, esc, toast, setLoading, pageEnter, normalizeWhatsAppPhone } from '../utils.js';
+import { attachUniversityPicker, universityPatch } from '../universities.js';
 
 const db = window.db;
 let step = 1;
@@ -78,6 +79,7 @@ function renderStep() {
     const waInput = document.getElementById('onb-whatsapp');
     if (profile?.full_name && nameInput && !nameInput.value.trim()) nameInput.value = profile.full_name;
     if (profile?.university && uniInput && !uniInput.value.trim()) uniInput.value = profile.university;
+    const uniListPromise = attachUniversityPicker(uniInput);
     if (profile?.whatsapp_phone && waInput && !waInput.value.trim()) waInput.value = profile.whatsapp_phone;
     const waToggle = document.getElementById('onb-notify-wa');
     if (waToggle && !waToggle.dataset.userTouched) {
@@ -233,7 +235,7 @@ function renderStep() {
 
       const profilePayload = {
         full_name: fullName,
-        university,
+        ...universityPatch(university, await uniListPromise),
         faculty_id: facultyId,
         level,
         language: prefLang,

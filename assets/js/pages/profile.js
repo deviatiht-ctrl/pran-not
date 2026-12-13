@@ -10,6 +10,7 @@ import {
   icons, icon, esc, toast, handleError, setLoading, compressImage, checkFileSize, pageEnter, normalizeWhatsAppPhone,
 } from '../utils.js';
 import { cacheSet, cacheGet } from '../offline.js';
+import { attachUniversityPicker, universityPatch } from '../universities.js';
 
 const db = window.db;
 
@@ -32,6 +33,7 @@ const db = window.db;
 
   document.getElementById('pf-name').value = profile?.full_name || '';
   document.getElementById('pf-uni').value = profile?.university || '';
+  const uniListPromise = attachUniversityPicker(document.getElementById('pf-uni'));
   document.getElementById('pf-goal').value = profile?.daily_goal_minutes || 30;
   document.getElementById('pf-rem').value = (profile?.reminder_time || '19:00').slice(0, 5);
   document.getElementById('pf-wa').value = profile?.whatsapp_phone || '';
@@ -117,7 +119,7 @@ const db = window.db;
     try {
       const updated = await updateProfile({
         full_name: document.getElementById('pf-name').value.trim(),
-        university: document.getElementById('pf-uni').value.trim(),
+        ...universityPatch(document.getElementById('pf-uni').value, await uniListPromise),
         faculty_id: facSel.value,
         level: lvlSel.value,
         daily_goal_minutes: Number(document.getElementById('pf-goal').value || 30),
@@ -126,6 +128,7 @@ const db = window.db;
       });
       if (waPhone) document.getElementById('pf-wa').value = waPhone;
       document.getElementById('prof-name-head').textContent = updated.full_name;
+      if (updated.university) document.getElementById('pf-uni').value = updated.university;
       toast(t('common.saved'), 'success');
     } catch (err) {
       handleError(err);
