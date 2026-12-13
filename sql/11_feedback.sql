@@ -54,6 +54,7 @@ begin
       raise exception 'auth required' using errcode = '42501';
     end if;
     new.user_id := auth.uid();
+    new.created_at := now();
     new.status := 'new';
     new.is_published := false;
     new.published_at := null;
