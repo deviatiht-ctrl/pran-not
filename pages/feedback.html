@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bay avis — Pran Nòt</title>
+  <meta name="theme-color" content="#1B2A4A">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="icon" href="../assets/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pran Nòt">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>(function(){try{var s=localStorage.getItem('prannot.theme_vars');if(!s)return;var p=JSON.parse(s),r=document.documentElement;if(p.mode)r.setAttribute('data-theme-mode',p.mode);if(p.cardStyle)r.setAttribute('data-card-style',p.cardStyle);if(p.vars){for(var k in p.vars)r.style.setProperty(k,p.vars[k]);}if(p.fontHref){var l=document.createElement('link');l.id='prannot-custom-fonts';l.rel='stylesheet';l.href=p.fontHref;document.head.appendChild(l);}if(p.themeColor){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',p.themeColor);}}catch(e){}})();</script>
+  <link rel="stylesheet" href="../assets/css/variables.css">
+  <link rel="stylesheet" href="../assets/css/main.css">
+  <link rel="stylesheet" href="../assets/css/navbar.css">
+  <link rel="stylesheet" href="../assets/css/mobile-nav.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+</head>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="common.skip_content">Ale nan kontni prensipal</a>
+
+  <main id="main" class="app-main">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow"><i data-lucide="message-square-heart" aria-hidden="true"></i><span data-i18n="nav.feedback">Bay avis</span></span>
+        <h1 data-i18n="feedback.title">Bay avis ou sou Pran Nòt</h1>
+        <p data-i18n="feedback.sub"></p>
+      </div>
+    </div>
+
+    <div class="grid grid-main-side">
+      <form class="card" id="feedback-form" novalidate>
+        <fieldset class="field" style="border:0;padding:0;margin:0 0 var(--sp-6);">
+          <legend class="label mb-2" data-i18n="feedback.type_label">Kisa ou vle voye ?</legend>
+          <div class="option-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
+            <label class="option">
+              <input type="radio" name="fb-kind" value="review" checked>
+              <span class="icon-chip sm accent"><i data-lucide="star" aria-hidden="true"></i></span>
+              <span><span class="font-display" data-i18n="feedback.type_review">Avis</span><br><span class="text-xs muted font-normal" data-i18n="feedback.type_review_desc"></span></span>
+            </label>
+            <label class="option">
+              <input type="radio" name="fb-kind" value="complaint">
+              <span class="icon-chip sm error"><i data-lucide="megaphone" aria-hidden="true"></i></span>
+              <span><span class="font-display" data-i18n="feedback.type_complaint">Doleyans</span><br><span class="text-xs muted font-normal" data-i18n="feedback.type_complaint_desc"></span></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="field mb-6">
+          <span class="label" id="fb-rating-label"><span data-i18n="feedback.rating_label">Nòt ou bay aplikasyon an</span> <span class="muted font-normal" id="fb-rating-optional" hidden data-i18n="feedback.rating_optional"></span></span>
+          <div class="star-input" id="fb-stars" role="radiogroup" aria-labelledby="fb-rating-label"></div>
+        </div>
+
+        <div class="field">
+          <label for="fb-category" data-i18n="feedback.category_label">Sijè</label>
+          <select class="select" id="fb-category"></select>
+        </div>
+
+        <div class="field">
+          <label for="fb-message" data-i18n="feedback.message_label">Mesaj ou</label>
+          <textarea class="textarea" id="fb-message" rows="6" maxlength="2000" required></textarea>
+          <div class="row-between text-xs muted"><span class="error-text" id="fb-error" role="alert"></span><span id="fb-count">0 / 2000</span></div>
+        </div>
+
+        <div class="alert alert-info mb-4" id="fb-publish-note">
+          <i data-lucide="info" aria-hidden="true"></i>
+          <div class="text-sm" data-i18n="feedback.publish_note"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="fb-submit">
+          <i data-lucide="send" aria-hidden="true"></i><span data-i18n="feedback.submit">Voye</span>
+        </button>
+      </form>
+
+      <aside class="stack">
+        <section class="card">
+          <h2 class="card-title mb-4" data-i18n="feedback.mine_title">Mesaj mwen yo</h2>
+          <div class="stack" id="fb-mine"><div class="skeleton skeleton-card"></div></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script type="module" src="../assets/js/pages/feedback.js?v=20261213"></script>
+</body>
+</html>

@@ -248,6 +248,17 @@
       <div class="grid grid-4" id="faculties-grid"></div>
     </section>
 
+    <section id="reviews" class="section" hidden>
+      <div class="row-between mb-6" style="flex-wrap:wrap;align-items:flex-end;">
+        <div>
+          <span class="eyebrow" data-i18n="landing.reviews_eyebrow"></span>
+          <h2 class="mt-2 mb-0" data-i18n="landing.reviews_title"></h2>
+        </div>
+        <div class="reviews-summary" id="reviews-summary"></div>
+      </div>
+      <div class="grid grid-3" id="reviews-grid"></div>
+    </section>
+
     <section id="offline" class="section">
       <div class="card">
         <div class="row-between" style="flex-wrap:wrap;gap:24px;">
@@ -270,7 +281,7 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <script type="module">
     import './assets/js/supabase.js';
-    import { initI18n, getLang } from './assets/js/i18n.js';
+    import { initI18n, getLang, t } from './assets/js/i18n.js';
     import { renderPublicNav, ensureFooter } from './assets/js/navbar.js';
     import { initPwaInstall } from './assets/js/pwa.js';
     import { icons, animateIn, pageEnter, esc, icon } from './assets/js/utils.js';
@@ -289,6 +300,33 @@
       { ht: 'Odontoloji', fr: 'Odontologie', icon: 'shield-plus' },
       { ht: 'Lòt fakilte', fr: 'Autre faculté', icon: 'layers' },
     ];
+
+    async function loadPublicReviews() {
+      try {
+        const { data, error } = await window.db.rpc('pran_not_public_reviews', { p_limit: 6 });
+        if (error || !data?.items?.length) return;
+        const stars = (n) => `<span class="stars" role="img" aria-label="${n}/5">${[1, 2, 3, 4, 5]
+          .map((i) => icon('star', i <= Math.round(n) ? 'star-on' : 'star-off')).join('')}</span>`;
+        document.getElementById('reviews-summary').innerHTML = `
+          <strong>${esc(Number(data.average).toFixed(1))}</strong>${stars(data.average)}
+          <span class="muted text-sm">${esc(t('landing.reviews_count', { count: data.count }))}</span>`;
+        document.getElementById('reviews-grid').innerHTML = data.items.map((r) => `
+          <article class="card review-card">
+            ${stars(r.rating)}
+            <p class="review-card-quote">“${esc(r.message)}”</p>
+            <div class="review-card-head" style="margin-top:auto;">
+              <span class="avatar">${esc((r.author_name || 'P').charAt(0).toUpperCase())}</span>
+              <div>
+                <strong class="font-display text-sm">${esc(r.author_name || t('feedback.anonymous'))}</strong>
+                ${r.author_faculty ? `<div class="text-xs muted">${esc(r.author_faculty)}</div>` : ''}
+              </div>
+            </div>
+          </article>`).join('');
+        document.getElementById('reviews').hidden = false;
+        icons(document.getElementById('reviews'));
+        animateIn('#reviews-grid .card');
+      } catch { /* section optionnelle */ }
+    }
 
     (async () => {
       await initI18n();
@@ -317,6 +355,8 @@
           .then((reg) => reg.update().catch(() => {}))
           .catch(() => {});
       }
+
+      loadPublicReviews();
 
       initPwaInstall({ showBanner: true });
       icons();

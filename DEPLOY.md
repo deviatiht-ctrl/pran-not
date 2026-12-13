@@ -23,6 +23,7 @@ Dans **SQL Editor**, exécutez dans cet ordre :
 3. `sql/03_storage.sql` (6 buckets privés `pran-not-*` et règles par utilisateur)
 4. `sql/04_admin.sql` (**modifiez d'abord `'admin@prannot.ht'` avec votre email administrateur réel**)
 5. `sql/05_seed.sql` (12 facultés, 12 badges, fournisseurs IA gratuits et prompts système)
+6. Puis `sql/06_library.sql` à `sql/11_feedback.sql` dans l'ordre (`11_feedback.sql` : avis étoilés et doléances des étudiants, page admin « Avis et doléances », avis publiés sur la page d'accueil)
 
 ## 3. Configurer le frontend
 Ouvrez `assets/js/supabase.js` et remplacez :
