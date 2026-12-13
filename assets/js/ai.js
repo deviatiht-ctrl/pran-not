@@ -429,9 +429,12 @@ async function finalizeBilingualNoteFields(res, rawText, cleanHighlighted, chose
       : makeSimpleCreoleSummary(res.summary_ht || res.summary || rawText, res.title_ht || res.title);
   }
   if (!res.simple_explanation_ht || res.simple_explanation_ht === res.simple_explanation_fr) {
-    const translatedExp = await kreyolizeTextOrHtml(res.simple_explanation_fr || res.summary || rawText.slice(0, 2000), res.title_ht || res.title).catch(() => '');
+    const srcForExp = res.simple_explanation_fr || res.summary || rawText.slice(0, 2000);
+    const translatedExp = await kreyolizeTextOrHtml(srcForExp, res.title_ht || res.title).catch(() => '');
     if (translatedExp) {
       res.simple_explanation_ht = stripTags(translatedExp);
+    } else if (res.summary_ht && !res.summary_ht.startsWith('Kou sa a konsantre sou')) {
+      res.simple_explanation_ht = res.summary_ht;
     }
   }
   const isDateTitle = (s) => /^\s*(cours\s+du\s+|kou\s+|n[òo]t\s+)?\d{1,4}[\/\-.\s]\d{1,2}([\/\-.\s]\d{2,4})?\s*$/i.test(String(s || ''));
@@ -521,35 +524,32 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
     );
 
     const htmlPrompt = `Tu es le professeur agrégé et rédacteur académique d'élite de Pran Nòt en Haïti.
-MISSION CRUCIALE : Transforme cette retranscription brute d'amphithéâtre (qui contient du bruit oral, des répétitions et du code-switching français/créole) en une FICHE DE COURS UNIVERSITAIRE EXHAUSTIVE, LONGUE ET TRÈS DÉTAILLÉE, rédigée EXCLUSIVEMENT EN FRANÇAIS ACADÉMIQUE.
+MISSION CRUCIALE : Transforme cette retranscription brute d'amphithéâtre en une FICHE DE COURS UNIVERSITAIRE COMPLÈTE, RIGOUREUSE ET DENSE, rédigée EXCLUSIVEMENT EN FRANÇAIS ACADÉMIQUE.
 
-RÈGLES ABSOLUES DE FIDÉLITÉ ET DE LONGUEUR (CRITIQUES) :
-1. INTERDICTION STRICTE DE RÉSUMER OU D'ABRÉGER : Ne fais PAS un court résumé ! Produis un cours complet et approfondi (au moins 1 200 à 2 200 mots) couvrant l'INTÉGRALITÉ des idées du début à la fin du texte brut.
-2. RESPECT RIGOUREUX DU SENS DU PROFESSEUR : Ne modifie JAMAIS le sens juridique, scientifique ou logique de ce que le professeur a enseigné. Conserve fidèlement ses distinctions, ses nuances, ses transitions et sa logique exacte. (Si le professeur a eu un lapsus oral manifeste sur un chiffre puis l'a corrigé ou précisé, signale la règle exacte sans dénaturer son propos).
-3. ZÉRO CRÉOLE, ZÉRO BRUIT ORAL : Supprime uniquement les bavardages hors-sujet, les tests de micro et les marqueurs "[Kesyon]" isolés, mais TRADUIS et INTÈGRE en français académique rigoureux TOUTES les explications importantes que le professeur a données en créole.
-4. EXHAUSTIVITÉ DES RÉFÉRENCES ET CHIFFRES : Conserve 100% des articles de loi, numéros de notes, pourcentages, délais, montants, institutions, auteurs, formules et exemples concrets cités (par ex. chaque article, chaque pourcentage comme 15% / 5%, chaque délai comme 1 an / 5 ans / 20 ans / 60 ans, chaque institution comme la DGII / Administration générale des impôts / Tribunal de première instance, chaque doctrine ou citation exacte, et chaque exemple concret/littéraire).
-5. STRUCTURE HTML OBLIGATOIRE (renvoie UNIQUEMENT du HTML propre avec <h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote> — sans aucun texte avant ou après) :
+RÈGLES ABSOLUES DE FIDÉLITÉ, DE DENSITÉ ET DE COMPLÉTUDE :
+1. STYLE DENSE ET DIRECT (850 à 1 150 mots au total) : N'écris AUCUNE phrase de remplissage (évite « Le professeur a expliqué que... », « Dans ce cours nous allons voir... »). Va droit au contenu juridique/académique pour que TOUTES les 5 sections tiennent en entier sans être coupées à la fin !
+2. RESPECT RIGOUREUX DU SENS DU PROFESSEUR : Ne modifie JAMAIS le sens juridique ou logique enseigné. Conserve fidèlement les distinctions, délais et règles exactes.
+3. ZÉRO CRÉOLE, ZÉRO BRUIT ORAL : Supprime les bavardages hors-sujet, tests de micro et marqueurs "[Kesyon]" isolés, tout en intégrant en français académique TOUTES les explications données en créole.
+4. EXHAUSTIVITÉ DES RÉFÉRENCES ET CHIFFRES : Inclus obligatoirement TOUS les articles de loi (ex: Art. 65, 66, 67 al. 1, 128, 185), TOUS les chiffres/pourcentages (ex: 1 an, 5 ans, 20 ans, 60 ans, 15 % des revenus réduits à 5 % de l'écart aux notes 141 et 793, + 5 % sur les créances), TOUTES les institutions (Ministre des Finances, Administration générale des impôts / DGII, Tribunal de première instance), la formule exacte de Tronchet (« L'absent n'est ni mort ni vivant »), l'envoi en possession, le remariage frauduleux (nullité, Art. 128) et les exemples concrets (Madame Bovary, conjoint parti 3 ans aux États-Unis ou au Canada).
+5. STRUCTURE HTML OBLIGATOIRE (renvoie UNIQUEMENT du HTML propre avec <h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote> — sans aucun texte avant ou après, et sans balises vides) :
 <h2>1. Introduction et Contexte du Cours</h2>
-(Présente clairement le sujet, la problématique juridique/académique et le plan suivi par le professeur.)
 <h2>2. Développement Principal et Concepts Clés</h2>
-(Divise en plusieurs <h3> détaillés pour CHAQUE grande phase, notion ou règle du cours, avec des paragraphes développés, définitions précises, conditions, délais et mécanismes.)
+(Utilise des <h3> pour chaque période/thème : présomption d'absence et délais, déclaration d'absence, administration et entretien de la famille par l'AGI/DGII, envoi en possession, fin de l'absence et effets sur le mariage. Remplis chaque <ul><li> avec les chiffres exacts.)
 <h2>3. Textes Légaux, Auteurs et Références Citées</h2>
-(Liste et explique chaque article de loi, auteur, formule doctrinale ou institution mentionnée par le professeur.)
 <h2>4. Applications Pratiques et Exemples Concrets</h2>
-(Développe en détail tous les cas pratiques, calculs/pourcentages, situations familiales ou exemples concrets/littéraires donnés en classe.)
 <h2>5. Points Essentiels à Retenir pour l'Examen</h2>
-(Liste détaillée avec <ul><li><strong>Notion clé</strong> : explication complète, distinction et piège d'examen à éviter</li></ul>)
+(Liste concise et précise avec <ul><li><strong>Notion clé</strong> : règle exacte et piège d'examen</li></ul>)
 
 Texte brut du cours :
 ${safeRaw.slice(0, 18000)}`;
 
-    const metaPrompt = `Tu es l'analyste académique d'élite de Pran Nòt. Analyse ce cours brut et retourne STRICTEMENT un objet JSON valide (sans texte avant ni après) :
+    const buildMetaPrompt = (sourceText) => `Tu es l'analyste académique de Pran Nòt. Analyse ce cours et retourne STRICTEMENT un objet JSON valide (sans texte avant ni après) :
 ${courseListHint}
 {
-  "title": "Titre académique précis du cours en Français (JAMAIS une date ni les premiers mots bruts)",
+  "title": "Titre académique précis du cours en Français (JAMAIS une date)",
   "title_ht": "Tit akademik klè kou a an Kreyòl",
-  "summary": "Résumé académique rigoureux et structuré en 2 paragraphes complets en Français",
-  "summary_ht": "Rezime kout, klè e senp an 4 a 6 fraz Kreyòl Ayisyen natif natal (SANS balises HTML)",
+  "summary": "Résumé académique rigoureux en 2 paragraphes complets en Français",
+  "summary_ht": "Rezime kout, klè e natirèl an 4 a 6 fraz Kreyòl Ayisyen natif natal (SANS balises HTML)",
   "simple_explanation_fr": "Explication simple, fluide et pédagogique étape par étape en Français (SANS balises HTML)",
   "simple_explanation_ht": "Eksplikasyon senp, vivan, etap pa etap an Kreyòl Ayisyen natif natal (SAN baliz HTML)",
   "exam_qa": [
@@ -575,8 +575,8 @@ ${courseListHint}
 Fournis 4 items dans "exam_qa" et 3 items dans "questions_for_professor".
 ${cleanHighlighted.length ? `Mots soulignés à définir dans "term_definitions" : ${cleanHighlighted.join(', ')}` : ''}
 
-Texte brut du cours :
-${safeRaw.slice(0, 16000)}`;
+Texte du cours :
+${sourceText}`;
 
     const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
     const callTutorWithRetry = async (payload, delayBeforeMs = 0) => {
@@ -633,8 +633,11 @@ ${safeRaw.slice(0, 16000)}`;
 
     let metaRes = null;
     if (needsMeta) {
+      const metaSrc = cleanedHtml.length >= 800
+        ? cleanedHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 6500)
+        : safeRaw.slice(0, 6500);
       metaRes = await callTutorWithRetry({
-        message: metaPrompt,
+        message: buildMetaPrompt(metaSrc),
         mode: 'simple',
         scope: 'global',
         contextType: 'general',
