@@ -95,7 +95,9 @@ stable
 security definer
 set search_path = public
 as $$
-  select auth.uid() is not null and (
+  select auth.uid() is not null
+    and not exists (select 1 from public.pran_not_profiles where id = auth.uid() and is_banned)
+    and (
     exists (select 1 from public.pran_not_live_sessions s where s.id = p_session and s.host_id = auth.uid())
     or exists (select 1 from public.pran_not_live_audiences a
                  join public.pran_not_group_members gm on gm.group_id = a.group_id
