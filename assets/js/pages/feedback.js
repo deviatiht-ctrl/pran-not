@@ -17,6 +17,7 @@ const MAX_LEN = 2000;
 let kind = 'review';
 let rating = 0;
 let mine = [];
+let me = null;
 
 export function starsHtml(value, cls = '') {
   const n = Math.round(Number(value) || 0);
@@ -97,6 +98,7 @@ async function loadMine() {
   const box = document.getElementById('fb-mine');
   const { data, error } = await db.from('pran_not_feedback')
     .select('id, kind, rating, category, message, status, is_published, admin_reply, replied_at, created_at')
+    .eq('user_id', me.id)
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) {
@@ -163,6 +165,7 @@ async function onDelete(id) {
 
 (async () => {
   const { user, profile } = await requireAuth();
+  me = user;
   await initAppChrome({ profile, user, active: 'feedback' });
   pageEnter();
 
