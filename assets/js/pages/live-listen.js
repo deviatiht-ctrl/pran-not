@@ -170,7 +170,7 @@ function render() {
           <h2 class="card-title mb-0">${icon('captions')} ${esc(t('liveshare.transcript'))}</h2>
           <div class="row" style="gap:6px">
             <button type="button" class="btn btn-xs btn-secondary" id="ls-dl" ${d.transcript ? '' : 'disabled'}>${icon('download')}<span>${esc(t('liveshare.download'))}</span></button>
-            <button type="button" class="btn btn-xs btn-primary" id="ls-save" ${d.transcript && !d.is_host ? '' : 'disabled'}>${icon('file-plus')}<span>${esc(t('liveshare.save_note'))}</span></button>
+            <button type="button" class="btn btn-xs btn-primary" id="ls-save" ${d.transcript && !d.is_host && d.status === 'ended' ? '' : 'disabled'}>${icon('file-plus')}<span>${esc(t('liveshare.save_note'))}</span></button>
           </div>
         </div>
         <div class="ls-transcript" id="ls-transcript">${transcriptHtml()}</div>
@@ -209,7 +209,7 @@ function renderTranscript() {
   if (atBottom) scrollTranscript();
   const has = !!detail.transcript;
   document.getElementById('ls-dl').disabled = !has;
-  document.getElementById('ls-save').disabled = !has || detail.is_host;
+  document.getElementById('ls-save').disabled = !has || detail.is_host || detail.status !== 'ended';
 }
 
 function renderRecordings() {
