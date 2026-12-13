@@ -84,7 +84,7 @@ alter table public.pran_not_study_groups
 
 -- Ansyen gwoup yo te prive (kòd sèlman) : yo rete konsa.
 update public.pran_not_study_groups set join_policy = 'invite' where join_policy is null;
-alter table public.pran_not_study_groups alter column join_policy set default 'request';
+alter table public.pran_not_study_groups alter column join_policy set default 'invite';
 alter table public.pran_not_study_groups alter column join_policy set not null;
 
 do $$
@@ -335,8 +335,11 @@ create table if not exists public.pran_not_group_messages (
   edited_at   timestamptz,
   deleted_at  timestamptz,
   created_at  timestamptz not null default now(),
-  check (kind <> 'text' or char_length(btrim(coalesce(body, ''))) > 0)
+  check (kind <> 'text' or deleted_at is not null or char_length(btrim(coalesce(body, ''))) > 0)
 );
+alter table public.pran_not_group_messages drop constraint if exists pran_not_group_messages_check;
+alter table public.pran_not_group_messages add constraint pran_not_group_messages_check
+  check (kind <> 'text' or deleted_at is not null or char_length(btrim(coalesce(body, ''))) > 0);
 create index if not exists pran_not_group_messages_group_idx on public.pran_not_group_messages(group_id, created_at desc);
 create index if not exists pran_not_group_messages_user_idx on public.pran_not_group_messages(user_id, created_at desc);
 
@@ -874,6 +877,9 @@ begin
   insert into public.pran_not_connections (requester_id, addressee_id) values (v_me, p_user)
   on conflict (requester_id, addressee_id) do update set status = 'pending', created_at = now(), responded_at = null
     where public.pran_not_connections.status = 'declined' and public.pran_not_connections.responded_at < now() - interval '7 days';
+  if not found then
+    return 'pending_out';
+  end if;
   select full_name into v_name from public.pran_not_profiles where id = v_me;
   perform public.pran_not_notify(p_user, coalesce(v_name, 'Yon etidyan') || ' vle konekte avè w', null, 'pages/network.html#requests');
   return 'pending_out';
@@ -1085,7 +1091,9 @@ drop policy if exists "pran-not-group-files_delete" on storage.objects;
 create policy "pran-not-group-files_delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'pran-not-group-files'
-         and ((storage.foldername(name))[2] = auth.uid()::text or public.pran_not_is_admin()));
+         and ((storage.foldername(name))[2] = auth.uid()::text or public.pran_not_is_admin()
+              or exists (select 1 from public.pran_not_study_groups g
+                          where g.id = public.pran_not_group_from_path(name) and g.owner_id = auth.uid())));
 
 -- ---------------------------------------------------------------------
 -- 11. Dwa egzekisyon
@@ -1096,7 +1104,7 @@ declare
 begin
   foreach f in array array[
     'pran_not_match_university(text)', 'pran_not_is_group_moderator(uuid)',
-    'pran_not_profile_card(uuid)', 'pran_not_network_overview()', 'pran_not_my_groups()',
+    'pran_not_network_overview()', 'pran_not_my_groups()',
     'pran_not_discover_groups(text, int)', 'pran_not_group_detail(uuid)', 'pran_not_group_member_cards(uuid)',
     'pran_not_request_join(uuid, text)', 'pran_not_group_requests_list(uuid)', 'pran_not_my_incoming_requests()',
     'pran_not_decide_join_request(uuid, boolean)', 'pran_not_student_directory(text, text, text, int, int)',
@@ -1109,7 +1117,7 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
   foreach f in array array[
-    'pran_not_notify(uuid, text, text, text)', 'pran_not_ensure_community(text, text, text)',
+    'pran_not_profile_card(uuid)', 'pran_not_notify(uuid, text, text, text)', 'pran_not_ensure_community(text, text, text)',
     'pran_not_sync_user_communities(uuid, text, text, text, text)', 'pran_not_after_group_created()',
     'pran_not_groups_guard()', 'pran_not_profiles_university_before()', 'pran_not_profiles_communities_after()',
     'pran_not_group_messages_before()', 'pran_not_group_messages_after()'
@@ -1129,6 +1137,62 @@ begin
                       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'pran_not_group_messages') then
     alter publication supabase_realtime add table public.pran_not_group_messages;
   end if;
+end;
+$$;
+
+-- Kanal prive "group:<id>" (prezans + moun k ap ekri) : manm sèlman
+create or replace function public.pran_not_try_uuid(p text)
+returns uuid
+language plpgsql
+immutable
+as $$
+begin
+  return p::uuid;
+exception when others then
+  return null;
+end;
+$$;
+
+do $$
+begin
+  if to_regclass('realtime.messages') is not null then
+    execute 'drop policy if exists "pran_not_group_realtime_select" on realtime.messages';
+    execute $p$create policy "pran_not_group_realtime_select" on realtime.messages
+      for select to authenticated
+      using (realtime.topic() like 'group:%'
+             and public.pran_not_is_group_member(public.pran_not_try_uuid(split_part(realtime.topic(), ':', 2))))$p$;
+    execute 'drop policy if exists "pran_not_group_realtime_insert" on realtime.messages';
+    execute $p$create policy "pran_not_group_realtime_insert" on realtime.messages
+      for insert to authenticated
+      with check (realtime.topic() like 'group:%'
+                  and public.pran_not_is_group_member(public.pran_not_try_uuid(split_part(realtime.topic(), ':', 2))))$p$;
+  end if;
+exception when others then
+  raise notice 'Realtime authorization policies skipped: %', sqlerrm;
+end;
+$$;
+
+-- Kòd envitasyon : sèlman pou gwoup pèsonèl (pa DM, pa kominote)
+create or replace function public.pran_not_join_group(p_code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_group uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'not_authenticated';
+  end if;
+  select id into v_group from public.pran_not_study_groups
+   where invite_code = upper(trim(p_code)) and kind = 'custom';
+  if v_group is null then
+    raise exception 'invalid_code';
+  end if;
+  insert into public.pran_not_group_members (group_id, user_id, role) values (v_group, auth.uid(), 'viewer')
+  on conflict do nothing;
+  return v_group;
 end;
 $$;
 
