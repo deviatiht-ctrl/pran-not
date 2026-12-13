@@ -53,6 +53,9 @@ begin
     if auth.uid() is null then
       raise exception 'auth required' using errcode = '42501';
     end if;
+    if exists (select 1 from public.pran_not_profiles where id = auth.uid() and is_banned) then
+      raise exception 'account_banned' using errcode = '42501';
+    end if;
     new.user_id := auth.uid();
     new.created_at := now();
     new.status := 'new';
