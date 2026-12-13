@@ -148,8 +148,9 @@ export class LiveHost {
    Etidyan k ap koute
    ------------------------------------------------------------------ */
 export class LiveListener {
-  constructor({ sessionId, me, audioEl, onState, onTranscript, onInterim, onEnded }) {
+  constructor({ sessionId, me, hostId, audioEl, onState, onTranscript, onInterim, onEnded }) {
     this.sessionId = sessionId;
+    this.expectedHost = hostId || null;
     this.me = me;
     this.audioEl = audioEl;
     this.onState = onState || (() => {});
@@ -173,19 +174,23 @@ export class LiveListener {
 
   #bind(ch) {
     this.channel = ch;
-    ch.on('broadcast', { event: 'offer' }, ({ payload }) => this.#onOffer(payload));
-    ch.on('broadcast', { event: 'ice' }, ({ payload }) => this.#onIce(payload));
-    ch.on('broadcast', { event: 'full' }, ({ payload }) => {
+    const host = (fn) => ({ payload }) => {
+      if (this.expectedHost && payload?.from !== this.expectedHost) return;
+      fn(payload || {});
+    };
+    ch.on('broadcast', { event: 'offer' }, host((p) => this.#onOffer(p)));
+    ch.on('broadcast', { event: 'ice' }, host((p) => this.#onIce(p)));
+    ch.on('broadcast', { event: 'full' }, host((payload) => {
       if (payload?.to !== this.me.id) return;
       this.#closePc();
       this.listening = false;
       this.onState('full');
-    });
-    ch.on('broadcast', { event: 'host-ready' }, () => { if (this.listening) this.#hello(); });
-    ch.on('broadcast', { event: 'state' }, ({ payload }) => { if (this.listening) this.onState(payload?.on_air ? 'on_air' : 'paused'); });
-    ch.on('broadcast', { event: 'transcript' }, ({ payload }) => this.onTranscript(payload || {}));
-    ch.on('broadcast', { event: 'interim' }, ({ payload }) => this.onInterim(payload?.text || ''));
-    ch.on('broadcast', { event: 'ended' }, () => { this.#closePc(); this.listening = false; this.onEnded(); });
+    }));
+    ch.on('broadcast', { event: 'host-ready' }, host(() => { if (this.listening) this.#hello(); }));
+    ch.on('broadcast', { event: 'state' }, host((payload) => { if (this.listening) this.onState(payload.on_air ? 'on_air' : 'paused'); }));
+    ch.on('broadcast', { event: 'transcript' }, host((payload) => this.onTranscript(payload)));
+    ch.on('broadcast', { event: 'interim' }, host((payload) => this.onInterim(payload.text || '')));
+    ch.on('broadcast', { event: 'ended' }, host(() => { this.#closePc(); this.listening = false; this.onEnded(); }));
   }
 
   send(event, payload) {

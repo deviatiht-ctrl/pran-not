@@ -286,7 +286,9 @@ function bind() {
         location.href = appUrl(`pages/note-view.html?id=${existing.id}`);
         return;
       }
-      const text = detail.transcript || '';
+      const fresh = await loadDetail();
+      renderTranscript();
+      const text = fresh.transcript || '';
       const html = `<h2>${esc(detail.title)}</h2><p><em>${esc(t('liveshare.note_from', { name: detail.host?.full_name || '' }))} — ${esc(formatDate(detail.started_at))}</em></p>${text.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('')}`;
       const { data, error } = await db.from('pran_not_notes').insert({
         user_id: me.id, client_id: clientId, title: detail.title, content_html: html, content_text: text,
@@ -386,6 +388,7 @@ async function openSession() {
   rtc = new LiveListener({
     sessionId,
     me: { id: me.id, name: me.name },
+    hostId: detail.host_id || detail.host?.id || null,
     audioEl,
     onState: (s) => setState(s),
     onTranscript: ({ idx, text, at }) => {
