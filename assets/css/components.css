@@ -954,9 +954,9 @@ html[data-theme-mode="dark"] .toast {
 .rating-bars { display: flex; flex-direction: column; gap: var(--sp-2); }
 .rating-bar-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 40px; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); }
 .rating-bar-row .progress > span { background: #F59E0B; }
-.rating-bar-row span:first-child { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
-.rating-bar-row span:first-child svg { width: 14px; height: 14px; color: #F59E0B; fill: currentColor; }
-.rating-bar-row span:last-child { text-align: right; color: var(--c-text-muted); }
+.rating-bar-row > span:first-child { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.rating-bar-row > span:first-child svg { width: 14px; height: 14px; color: #F59E0B; fill: currentColor; }
+.rating-bar-row > span:last-child { text-align: right; color: var(--c-text-muted); }
 
 .reviews-summary { display: inline-flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 .reviews-summary strong { font-family: var(--font-display); font-size: var(--fs-xl); color: var(--c-navy); }
