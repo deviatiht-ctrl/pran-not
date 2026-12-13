@@ -54,6 +54,7 @@ export class LiveHost {
       if (ch) this.#bind(ch);
       else this.channel = null;
     });
+    if (!this.channel) return;
     await this.channel.track({ role: 'host', name: this.me.name || '' });
     this.send('host-ready', {});
   }
