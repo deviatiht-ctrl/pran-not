@@ -23,7 +23,7 @@ Dans **SQL Editor**, exécutez dans cet ordre :
 3. `sql/03_storage.sql` (6 buckets privés `pran-not-*` et règles par utilisateur)
 4. `sql/04_admin.sql` (**modifiez d'abord `'admin@prannot.ht'` avec votre email administrateur réel**)
 5. `sql/05_seed.sql` (12 facultés, 12 badges, fournisseurs IA gratuits et prompts système)
-6. Puis `sql/06_library.sql` à `sql/12_network.sql` dans l'ordre (`11_feedback.sql` : avis étoilés et doléances des étudiants, page admin « Avis et doléances », avis publiés sur la page d'accueil ; `12_network.sql` : réseau étudiant — universités officielles, communautés automatiques faculté/université, groupes avec demandes, connexions, chat en temps réel (Realtime) et bucket privé `pran-not-group-files`)
+6. Puis `sql/06_library.sql` à `sql/13_live_share.sql` dans l'ordre (`11_feedback.sql` : avis étoilés et doléances des étudiants, page admin « Avis et doléances », avis publiés sur la page d'accueil ; `12_network.sql` : réseau étudiant — universités officielles, communautés automatiques faculté/université, groupes avec demandes, connexions, chat en temps réel (Realtime) et bucket privé `pran-not-group-files` ; `13_live_share.sql` : partage d'un cours en direct — audio WebRTC (5 auditeurs max, STUN public sans TURN), transcription en direct, segments audio dans le bucket privé `pran-not-live-audio`, page `pages/live-listen.html`)
 
 ## 3. Configurer le frontend
 Ouvrez `assets/js/supabase.js` et remplacez :

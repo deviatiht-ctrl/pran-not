@@ -15,6 +15,7 @@ import {
   blobToBase64, formatDuration, renderMarkdown, pageEnter,
 } from '../utils.js';
 import { transcribeAudio, processNote, askTutor, searchLibraryWeb } from '../ai.js';
+import { createLiveShare } from '../live-share-host.js';
 import { cacheGet, cacheSet, enqueue, isDataSaver, isNetworkError } from '../offline.js';
 import {
   mergeCourseSchedules, getCourseLiveStatus, formatCourseScheduleBadge,
@@ -54,6 +55,7 @@ let zeroSink = null;
 let mediaRecorder = null;
 let speechRec = null;
 let liveSpeechBuffer = '';
+let liveShare = null;
 let recTotalSec = 0;
 let segElapsedSec = 0;
 let recTimerId = null;
@@ -633,6 +635,7 @@ function startSpeechPreview() {
         else interim += piece;
       }
       liveSpeechBuffer = `${finalPart}${interim}`.trim();
+      liveShare?.interim(liveSpeechBuffer.slice(-280));
       const preview = document.getElementById('live-speech-preview');
       if (preview) preview.textContent = liveSpeechBuffer.slice(-280) || '...';
 
@@ -678,6 +681,13 @@ function renderTranscriptLog() {
     </div>`).join('');
 }
 
+function shareChunk(chunk) {
+  if (!chunk.share || chunk.liveShared) return;
+  chunk.liveShared = true;
+  liveShare.pushSegment(chunk.share, { blob: chunk.blob, mime: chunk.mime, duration: chunk.duration, text: chunk.transcript || chunk.liveDraft || '' })
+    .catch((err) => console.warn('[live-share]', err));
+}
+
 async function transcribeChunkItem(chunk) {
   if (!navigator.onLine) {
     chunk.status = 'queued';
@@ -685,6 +695,7 @@ async function transcribeChunkItem(chunk) {
       chunk.transcript = chunk.liveDraft;
       insertIntoNotes(`${formatStamp()} ${chunk.liveDraft}`);
     }
+    shareChunk(chunk);
     renderTranscriptLog();
     return;
   }
@@ -709,10 +720,11 @@ async function transcribeChunkItem(chunk) {
       insertIntoNotes(chunk.liveDraft);
     }
   }
+  shareChunk(chunk);
   renderTranscriptLog();
 }
 
-function enqueueChunk(blob, mime, durationSec) {
+function enqueueChunk(blob, mime, durationSec, startedAt) {
   if (!blob || blob.size < 400) return;
   const draft = liveSpeechBuffer.trim();
   liveSpeechBuffer = '';
@@ -724,11 +736,23 @@ function enqueueChunk(blob, mime, durationSec) {
     status: navigator.onLine ? 'transcribing' : 'queued',
     transcript: '',
     liveDraft: draft,
+    share: liveShare?.claim(startedAt) || null,
   };
   audioChunks.push(item);
   setStepDone(2, true);
   renderTranscriptLog();
   transcribeQueue = transcribeQueue.then(() => transcribeChunkItem(item));
+}
+
+const cutWaiters = [];
+
+// Fèmen segman an kounye a pou pataj la kòmanse/fini sou yon fwontyè segman.
+function cutSegment() {
+  if (!isRecording || !mediaRecorder || mediaRecorder.state === 'inactive') return Promise.resolve();
+  return new Promise((resolve) => {
+    cutWaiters.push(resolve);
+    try { mediaRecorder.stop(); } catch { resolve(); }
+  });
 }
 
 function spawnSegmentRecorder(mime) {
@@ -737,6 +761,7 @@ function spawnSegmentRecorder(mime) {
   const mr = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(recStream);
   mediaRecorder = mr;
   segElapsedSec = 0;
+  const startedAt = Date.now();
 
   mr.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) localParts.push(e.data);
@@ -744,7 +769,8 @@ function spawnSegmentRecorder(mime) {
   mr.onstop = () => {
     const actualMime = mr.mimeType || mime || 'audio/webm';
     const blob = new Blob(localParts, { type: actualMime });
-    enqueueChunk(blob, actualMime, segElapsedSec || 1);
+    enqueueChunk(blob, actualMime, segElapsedSec || 1, startedAt);
+    cutWaiters.splice(0).forEach((resolve) => resolve());
     if (isRecording) {
       spawnSegmentRecorder(mime);
     } else if (onStopHardwareCleanup) {
@@ -827,6 +853,7 @@ async function startLiveAudio() {
       recStream = rawStream;
     }
 
+    liveShare?.setStream(recStream);
     isRecording = true;
     recTotalSec = 0;
     document.getElementById('live-rec-dot').hidden = false;
@@ -865,6 +892,7 @@ function stopLiveAudio() {
   if (meterRafId) cancelAnimationFrame(meterRafId);
   meterRafId = null;
   stopSpeechPreview();
+  liveShare?.setStream(null);
 
   const cleanup = () => {
     rawStream?.getTracks().forEach((tr) => tr.stop());
@@ -1214,6 +1242,7 @@ async function finishLiveClass({ withAi = true } = {}) {
     }, { onConflict: 'user_id,client_id' }).select().single();
 
     if (error) throw error;
+    const liveEnd = liveShare?.active ? liveShare.end(noteRow.id) : null;
 
     // Upload audio segments si présents
     for (let i = 0; i < audioChunks.length; i++) {
@@ -1257,8 +1286,10 @@ async function finishLiveClass({ withAi = true } = {}) {
     playNotificationSound('success');
     await Promise.all([recordActivity(), awardXp(15, 'live_class', noteRow.id)]);
     toast(t('live.saved_success'), 'success');
+    await liveEnd;
     location.href = appUrl(`pages/note-view.html?id=${encodeURIComponent(noteRow.id)}`);
   } catch (err) {
+    if (liveShare?.active) liveShare.end().catch(() => {});
     console.warn('[live-class] Erreur en ligne, bascule automatique en sauvegarde locale sécurisée:', err);
     // Tout échec (erreur réseau, timeout, table ou RLS) bascule immédiatement en sauvegarde locale infaillible
     await saveOfflineQueue(t('live.save_secure_local'));
@@ -1278,6 +1309,17 @@ async function finishLiveClass({ withAi = true } = {}) {
   await initAppChrome({ profile, user, active: 'courses', showFab: false });
   pageEnter();
   drawIdleMeter();
+  liveShare = createLiveShare({
+    cutSegment,
+    me: { id: user.id, name: profile?.full_name || '' },
+    panelEl: document.getElementById('live-share-panel'),
+    buttonEl: document.getElementById('live-share-live-btn'),
+    getDefaults: () => {
+      const c = courses.find((x) => x.id === selectedCourseId);
+      return { title: document.getElementById('live-note-title')?.value.trim() || c?.name || '', course: c?.name || null };
+    },
+  });
+  if (isRecording) liveShare.setStream(recStream);
 
   const userCoursesKey = `courses_list_${user.id}`;
   const cachedCourses = (await cacheGet(userCoursesKey)) || (await cacheGet('courses_list')) || [];

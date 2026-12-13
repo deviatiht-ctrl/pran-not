@@ -120,6 +120,17 @@ function attachmentHtml(m) {
         ${canCopy ? `<button type="button" class="btn btn-sm btn-primary" data-copy-shared="${esc(a.shared_id)}" data-type="${esc(a.type)}">${icon('copy-plus')}<span>${esc(t('common.copy'))}</span></button>` : ''}
       </div></div>`;
   }
+  if (m.kind === 'live') {
+    return `<a class="gp-share gp-live" href="${appUrl(`pages/live-listen.html?s=${encodeURIComponent(a.session_id || '')}`)}">
+      <span class="gp-share-icon is-live">${icon('radio')}</span>
+      <div class="gp-share-text">
+        <span class="gp-share-kind">${esc(t('liveshare.chat_kind'))}</span>
+        <strong>${esc(a.title || '')}</strong>
+        ${a.course ? `<span class="gp-share-perm">${icon('book-open')} ${esc(a.course)}</span>` : ''}
+      </div>
+      <div class="gp-share-actions"><span class="btn btn-sm btn-primary">${icon('headphones')}<span>${esc(t('liveshare.open_live'))}</span></span></div>
+    </a>`;
+  }
   if (m.kind === 'course') {
     const days = (Array.isArray(a.schedule_days) ? a.schedule_days : []).map((d) => t(`network.day_${d}`)).join(', ');
     const hours = a.schedule_start_time ? `${String(a.schedule_start_time).slice(0, 5)}${a.schedule_end_time ? `–${String(a.schedule_end_time).slice(0, 5)}` : ''}` : '';
