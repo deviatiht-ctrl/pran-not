@@ -586,7 +586,7 @@ ${sourceText}`;
       } catch (err) {
         lastError = err;
         if (err?.code === 'not_authenticated' || err?.code === 'quota_exceeded') throw err;
-        await waitMs(2500);
+        await waitMs(4500);
         try {
           return await callEdge('tutor', payload);
         } catch (err2) {
@@ -598,7 +598,7 @@ ${sourceText}`;
 
     let htmlRes = null;
     if (needsHtml) {
-      // Espacer légèrement après process-note pour éviter les erreurs 500/429 de rafale
+      // Espacer après process-note pour respecter la limite RPM d'OpenRouter
       htmlRes = await callTutorWithRetry({
         message: htmlPrompt,
         mode: 'standard',
@@ -608,14 +608,14 @@ ${sourceText}`;
         level: level || 'L1',
         language: 'fr',
         saveHistory: false,
-      }, partialEdge ? 1800 : 0);
+      }, partialEdge ? 3500 : 0);
     }
 
     let cleanedHtml = htmlRes?.reply ? cleanHtmlOutput(htmlRes.reply) : '';
 
     // Repli supplémentaire via ai-gateway (correct_text) si tutor a échoué ou tronqué le HTML
     if (needsHtml && cleanedHtml.replace(/<[^>]+>/g, ' ').trim().length < 400) {
-      await waitMs(2000);
+      await waitMs(3500);
       const gwHtmlRes = await aiGateway({
         task: 'correct_text',
         faculty: faculty || 'autre',
@@ -645,7 +645,7 @@ ${sourceText}`;
         level: level || 'L1',
         language: 'fr',
         saveHistory: false,
-      }, needsHtml ? 1500 : 0);
+      }, needsHtml ? 3000 : 0);
     }
     const rawParsedMeta = metaRes?.reply ? cleanAndParseJsonClient(metaRes.reply) : null;
     const parsedMeta = Array.isArray(rawParsedMeta) ? rawParsedMeta[0] : rawParsedMeta;
@@ -697,6 +697,7 @@ ${sourceText}`;
       return {
         ok: true,
         ...merged,
+        isPartialFallback: !finalContentHtml,
         provider: htmlRes?.provider || metaRes?.provider || partialEdge?.provider || 'gemini-fallback',
       };
     }

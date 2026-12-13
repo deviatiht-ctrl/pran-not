@@ -1994,6 +1994,13 @@ async function runStructureAi(mode = 'bilingual', btnEl = null) {
           : 'Sèvè IA a pa reponn : estrikti lokal senp sèlman ki fèt. Eseye ankò lè koneksyon an bon.',
         'warning',
       );
+    } else if (res.isPartialFallback) {
+      toast(
+        isFr
+          ? 'Serveur IA surchargé : seul un résumé partiel a été généré. Réessayez dans 30 secondes pour le cours complet.'
+          : 'Sèvè IA a twò chaje : sèlman yon ti rezime ki fèt. Eseye ankò nan 30 segonn pou tout kou a.',
+        'warning',
+      );
     } else {
       toast(isFr ? 'Note parfaitement structurée en format bilingue avec explications et Q&R !' : 'Nòt la byen estriktire an fòma biling ak tout eksplikasyon ak Q&A!', 'success');
     }
