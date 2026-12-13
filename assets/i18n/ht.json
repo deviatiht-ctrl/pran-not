@@ -143,7 +143,9 @@
     "planner_desc": "Orè kou ak kalandriye",
     "library_desc": "Liv, kòd lwa ak resous",
     "progress_desc": "Estatistik ak nivo XP",
-    "profile_desc": "Kont ou ak enfòmasyon w"
+    "profile_desc": "Kont ou ak enfòmasyon w",
+    "feedback": "Bay avis",
+    "feedback_desc": "Nòt zetwal, avis ak doleyans"
   },
   "footer": {
     "tagline": "Konpayon etid entèlijan pou tout etidyan inivèsitè."
@@ -180,7 +182,13 @@
     "faculties_title": "12 fakilte ayisyen, chak youn ak metòd pa l.",
     "offline_eyebrow": "Reyalite teren an",
     "offline_title": "Lejè pou telefòn ak koneksyon Ayiti.",
-    "offline_desc": "Kaptire nòt ou ak revize kat ou yo menm san entènèt. Fichye yo konprese anvan yo pati epi senkronize otomatikman dèske rezo a retounen."
+    "offline_desc": "Kaptire nòt ou ak revize kat ou yo menm san entènèt. Fichye yo konprese anvan yo pati epi senkronize otomatikman dèske rezo a retounen.",
+    "reviews_eyebrow": "Sa etidyan yo di",
+    "reviews_title": "Etidyan yo ap reyisi avèk Pran Nòt.",
+    "reviews_count": {
+      "one": "{count} avis verifye",
+      "other": "{count} avis verifye"
+    }
   },
   "login": {
     "title": "Konekte sou Pran Nòt",
@@ -1027,7 +1035,8 @@
     "wa_test_conn": "Teste koneksyon (/me)",
     "wa_run_reminders": "Lanse rapèl otomatik yo",
     "wa_dry_run": "Previzyalize (Dry run)",
-    "wa_save_verify": "Anrejistre ak Verifye kle a"
+    "wa_save_verify": "Anrejistre ak Verifye kle a",
+    "nav_feedback": "Avis ak doleyans"
   },
   "pwa": {
     "card_title": "Aplikasyon mobil sou telefòn (PWA)",
@@ -1214,5 +1223,83 @@
     "loading_notes": "Nap chaje nòt yo...",
     "no_notes_period_fmt": "Pa gen okenn nòt ki anrejistre ant {start} ak {end}.",
     "period_notes_title": "Lis Nòt Peryòd la ({start} - {end})"
+  },
+  "feedback": {
+    "title": "Bay avis ou sou Pran Nòt",
+    "sub": "Nòt aplikasyon an ak zetwal, pataje sa w renmen oswa fè nou konnen sa ki pa mache. Ekip la li tout mesaj yo.",
+    "type_label": "Kisa ou vle voye ?",
+    "type_review": "Avis",
+    "type_review_desc": "Pataje eksperyans ou",
+    "type_complaint": "Doleyans",
+    "type_complaint_desc": "Yon pwoblèm oswa yon plent",
+    "rating_label": "Nòt ou bay aplikasyon an",
+    "rating_optional": "(si ou vle)",
+    "rating_hint": "Klike sou zetwal yo",
+    "stars": [
+      "",
+      "Pa bon ditou",
+      "Pa twò bon",
+      "Mwayen",
+      "Bon anpil",
+      "Ekselan !"
+    ],
+    "category_label": "Sijè",
+    "categories": {
+      "general": "Jeneral",
+      "notes": "Priz nòt",
+      "ai": "IA ak titè",
+      "flashcards": "Kat memwa ak tès",
+      "performance": "Vitès ak entènèt",
+      "design": "Design ak fasilite",
+      "bug": "Erè / bug",
+      "other": "Lòt"
+    },
+    "message_label": "Mesaj ou",
+    "message_ph_review": "Kisa ou pi renmen nan Pran Nòt ? Kijan li ede w nan etid ou ?",
+    "message_ph_complaint": "Eksplike pwoblèm nan : ki paj, kisa ou t ap fè, kisa ki te pase...",
+    "publish_note": "Ekip la ka chwazi pou l pibliye avis ou sou paj akèy la (non ou ak premye lèt siyati w sèlman). Doleyans yo toujou rete prive.",
+    "submit": "Voye",
+    "sent": "Mèsi ! Nou resevwa mesaj ou.",
+    "err_rating": "Chwazi kantite zetwal ou bay la.",
+    "err_message": "Ekri omwen 5 karaktè.",
+    "err_rate_limit": "Ou deja voye 5 mesaj jodi a. Eseye ankò demen.",
+    "mine_title": "Mesaj mwen yo",
+    "mine_empty": "Ou poko voye okenn avis.",
+    "mine_empty_text": "Premye avis ou ap ede nou amelyore Pran Nòt pou tout etidyan.",
+    "status_new": "Voye",
+    "status_read": "Li",
+    "status_resolved": "Rezoud",
+    "published": "Pibliye sou sit la",
+    "team_reply": "Repons ekip la",
+    "delete_confirm": "Efase mesaj sa a ?",
+    "admin_sub": "Li avis ak doleyans etidyan yo, reponn yo epi pibliye pi bon avis yo sou paj akèy la.",
+    "kpi_average": "Nòt mwayèn",
+    "kpi_reviews": "Avis",
+    "kpi_complaints_open": "Doleyans ouvè",
+    "kpi_published": "Pibliye",
+    "kpi_new": "{count} nouvo",
+    "kpi_based_on": "Sou {count} nòt",
+    "kpi_total_complaints": "{count} an total",
+    "kpi_on_site": "Vizib sou paj akèy la",
+    "distribution": "Distribisyon zetwal yo",
+    "by_category": "Pa sijè",
+    "search_ph": "Chèche nan mesaj, non oswa fakilte...",
+    "filter_all_ratings": "Tout nòt",
+    "filter_all_status": "Tout estati",
+    "filter_published": "Pibliye sèlman",
+    "publish": "Pibliye sou sit la",
+    "unpublish": "Retire sou sit la",
+    "published_toast": "Avis la pibliye sou paj akèy la.",
+    "unpublished_toast": "Avis la retire sou paj akèy la.",
+    "mark_read": "Make li",
+    "mark_resolved": "Make rezoud",
+    "reopen": "Relouvri",
+    "reply": "Reponn",
+    "edit_reply": "Modifye repons",
+    "reply_label": "Repons pou etidyan an (li ap wè l sou paj avis li)",
+    "none_found": "Pa gen avis ki koresponn.",
+    "none_text": "Lè etidyan yo voye avis oswa doleyans, yo ap parèt la.",
+    "anonymous": "Etidyan Pran Nòt",
+    "sql_missing": "Tab avis la poko kreye. Egzekite sql/11_feedback.sql nan Supabase."
   }
 }

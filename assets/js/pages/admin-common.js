@@ -11,7 +11,7 @@ import { esc, icon, icons, pageEnter } from '../utils.js';
 
 /**
  * Initialise l'espace admin et vérifie l'accès via requireAdmin().
- * @param {'overview'|'users'|'content'|'ai'} activeKey
+ * @param {'overview'|'users'|'content'|'ai'|'whatsapp'|'feedback'} activeKey
  */
 export async function initAdminPage(activeKey) {
   const auth = await requireAdmin();
@@ -26,6 +26,7 @@ export async function initAdminPage(activeKey) {
       { key: 'content', href: 'pages/admin/content.html', ic: 'flag', label: t('admin.nav_content') },
       { key: 'ai', href: 'pages/admin/ai-usage.html', ic: 'cpu', label: t('admin.nav_ai') },
       { key: 'whatsapp', href: 'pages/admin/whatsapp.html', ic: 'message-square', label: t('admin.nav_whatsapp') },
+      { key: 'feedback', href: 'pages/admin/feedback.html', ic: 'message-square-heart', label: t('admin.nav_feedback') },
     ];
 
     sidebar.innerHTML = `

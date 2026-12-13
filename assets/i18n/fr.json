@@ -143,7 +143,9 @@
     "planner_desc": "Emploi du temps et calendrier",
     "library_desc": "Livres, codes de loi et ressources",
     "progress_desc": "Statistiques et niveau XP",
-    "profile_desc": "Votre compte et vos informations"
+    "profile_desc": "Votre compte et vos informations",
+    "feedback": "Donner mon avis",
+    "feedback_desc": "Note étoilée, avis et doléances"
   },
   "footer": {
     "tagline": "Compagnon d'étude intelligent pour tous les étudiants universitaires."
@@ -180,7 +182,13 @@
     "faculties_title": "12 facultés haïtiennes, chacune avec son raisonnement.",
     "offline_eyebrow": "Réalités du terrain",
     "offline_title": "Léger pour les téléphones et connexions d'Haïti.",
-    "offline_desc": "Capturez vos notes et révisez vos cartes sans connexion. Tout est compressé avant l'envoi et se synchronise automatiquement au retour du réseau."
+    "offline_desc": "Capturez vos notes et révisez vos cartes sans connexion. Tout est compressé avant l'envoi et se synchronise automatiquement au retour du réseau.",
+    "reviews_eyebrow": "Ce que disent les étudiants",
+    "reviews_title": "Les étudiants réussissent avec Pran Nòt.",
+    "reviews_count": {
+      "one": "{count} avis vérifié",
+      "other": "{count} avis vérifiés"
+    }
   },
   "login": {
     "title": "Connexion à Pran Nòt",
@@ -1027,7 +1035,8 @@
     "wa_test_conn": "Tester la connexion (/me)",
     "wa_run_reminders": "Lancer les rappels auto",
     "wa_dry_run": "Simuler (Dry run)",
-    "wa_save_verify": "Enregistrer et Vérifier la clé"
+    "wa_save_verify": "Enregistrer et Vérifier la clé",
+    "nav_feedback": "Avis et doléances"
   },
   "pwa": {
     "card_title": "Application mobile sur téléphone (PWA)",
@@ -1214,5 +1223,83 @@
     "loading_notes": "Chargement des notes...",
     "no_notes_period_fmt": "Aucune note enregistrée entre le {start} et le {end}.",
     "period_notes_title": "Liste des notes de la période ({start} - {end})"
+  },
+  "feedback": {
+    "title": "Donnez votre avis sur Pran Nòt",
+    "sub": "Notez l'application avec des étoiles, partagez ce que vous aimez ou signalez ce qui ne va pas. L'équipe lit tous les messages.",
+    "type_label": "Que voulez-vous envoyer ?",
+    "type_review": "Avis",
+    "type_review_desc": "Partagez votre expérience",
+    "type_complaint": "Doléance",
+    "type_complaint_desc": "Un problème ou une plainte",
+    "rating_label": "Votre note pour l'application",
+    "rating_optional": "(facultatif)",
+    "rating_hint": "Cliquez sur les étoiles",
+    "stars": [
+      "",
+      "Très mauvais",
+      "Mauvais",
+      "Moyen",
+      "Très bien",
+      "Excellent !"
+    ],
+    "category_label": "Sujet",
+    "categories": {
+      "general": "Général",
+      "notes": "Prise de notes",
+      "ai": "IA et tuteur",
+      "flashcards": "Flashcards et tests",
+      "performance": "Vitesse et connexion",
+      "design": "Design et ergonomie",
+      "bug": "Erreur / bug",
+      "other": "Autre"
+    },
+    "message_label": "Votre message",
+    "message_ph_review": "Qu'aimez-vous le plus dans Pran Nòt ? Comment vous aide-t-il dans vos études ?",
+    "message_ph_complaint": "Décrivez le problème : quelle page, ce que vous faisiez, ce qui s'est passé...",
+    "publish_note": "L'équipe peut publier votre avis sur la page d'accueil (prénom et initiale du nom uniquement). Les doléances restent toujours privées.",
+    "submit": "Envoyer",
+    "sent": "Merci ! Nous avons bien reçu votre message.",
+    "err_rating": "Choisissez le nombre d'étoiles.",
+    "err_message": "Écrivez au moins 5 caractères.",
+    "err_rate_limit": "Vous avez déjà envoyé 5 messages aujourd'hui. Réessayez demain.",
+    "mine_title": "Mes messages",
+    "mine_empty": "Vous n'avez encore envoyé aucun avis.",
+    "mine_empty_text": "Votre premier avis nous aidera à améliorer Pran Nòt pour tous les étudiants.",
+    "status_new": "Envoyé",
+    "status_read": "Lu",
+    "status_resolved": "Résolu",
+    "published": "Publié sur le site",
+    "team_reply": "Réponse de l'équipe",
+    "delete_confirm": "Supprimer ce message ?",
+    "admin_sub": "Lisez les avis et doléances des étudiants, répondez-y et publiez les meilleurs avis sur la page d'accueil.",
+    "kpi_average": "Note moyenne",
+    "kpi_reviews": "Avis",
+    "kpi_complaints_open": "Doléances ouvertes",
+    "kpi_published": "Publiés",
+    "kpi_new": "{count} nouveaux",
+    "kpi_based_on": "Sur {count} notes",
+    "kpi_total_complaints": "{count} au total",
+    "kpi_on_site": "Visibles sur la page d'accueil",
+    "distribution": "Répartition des étoiles",
+    "by_category": "Par sujet",
+    "search_ph": "Rechercher dans les messages, noms ou facultés...",
+    "filter_all_ratings": "Toutes les notes",
+    "filter_all_status": "Tous les statuts",
+    "filter_published": "Publiés uniquement",
+    "publish": "Publier sur le site",
+    "unpublish": "Retirer du site",
+    "published_toast": "Avis publié sur la page d'accueil.",
+    "unpublished_toast": "Avis retiré de la page d'accueil.",
+    "mark_read": "Marquer lu",
+    "mark_resolved": "Marquer résolu",
+    "reopen": "Rouvrir",
+    "reply": "Répondre",
+    "edit_reply": "Modifier la réponse",
+    "reply_label": "Réponse à l'étudiant (visible sur sa page d'avis)",
+    "none_found": "Aucun avis correspondant.",
+    "none_text": "Les avis et doléances envoyés par les étudiants apparaîtront ici.",
+    "anonymous": "Étudiant Pran Nòt",
+    "sql_missing": "La table des avis n'existe pas encore. Exécutez sql/11_feedback.sql dans Supabase."
   }
 }

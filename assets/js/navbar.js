@@ -118,6 +118,7 @@ export async function initAppChrome({
           <a href="${pageHref('pages/tutor.html')}" role="menuitem">${icon('sparkles')}<span>${esc(t('nav.tutor'))}</span></a>
           <a href="${pageHref('pages/settings.html#design-studio')}" role="menuitem">${icon('palette')}<span>${esc(t('nav.design_studio'))}</span></a>
           <a href="${pageHref('pages/settings.html')}" role="menuitem">${icon('settings')}<span>${esc(t('nav.settings'))}</span></a>
+          <a href="${pageHref('pages/feedback.html')}" role="menuitem">${icon('message-square-heart')}<span>${esc(t('nav.feedback'))}</span></a>
           <button type="button" data-pwa-install data-pwa-mode="when-available" role="menuitem">${icon('smartphone')}<span data-pwa-label>${esc(t('pwa.install_phone'))}</span></button>
           <a href="${pageHref('pages/admin/dashboard.html')}" role="menuitem" id="nav-admin-link" hidden>${icon('shield')}<span>${esc(t('nav.admin'))}</span></a>
           <hr class="mt-2 mb-2">
@@ -161,8 +162,8 @@ export async function initAppChrome({
     mobNav.setAttribute('aria-label', t('nav.mobile_label'));
     document.body.appendChild(mobNav);
   }
-  const isMoreActive = ['assignments', 'tests', 'planner', 'library', 'progress'].includes(active)
-    || isCurrent('assignments.html') || isCurrent('assignment.html') || isCurrent('tests.html') || isCurrent('test-session.html') || isCurrent('planner.html');
+  const isMoreActive = ['assignments', 'tests', 'planner', 'library', 'progress', 'feedback'].includes(active)
+    || isCurrent('assignments.html') || isCurrent('assignment.html') || isCurrent('tests.html') || isCurrent('test-session.html') || isCurrent('planner.html') || isCurrent('feedback.html');
 
   const mobTabs = [
     { key: 'dashboard', href: 'pages/dashboard.html', icon: 'home', label: t('nav.home') },
@@ -194,6 +195,7 @@ export async function initAppChrome({
       { href: 'pages/library.html', icon: 'library', label: t('nav.library_full'), desc: t('nav.library_desc') },
       { href: 'pages/progress.html', icon: 'bar-chart-2', label: t('nav.progress'), desc: t('nav.progress_desc') },
       { href: 'pages/profile.html', icon: 'user', label: t('nav.profile'), desc: t('nav.profile_desc') },
+      { href: 'pages/feedback.html', icon: 'message-square-heart', label: t('nav.feedback'), desc: t('nav.feedback_desc') },
     ];
     const contentHtml = `
       <div class="mobile-more-grid">

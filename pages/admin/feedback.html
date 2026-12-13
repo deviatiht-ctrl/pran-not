@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avis ak doleyans — Admin Pran Nòt</title>
+  <meta name="theme-color" content="#1B2A4A">
+  <link rel="manifest" href="../../manifest.json">
+  <link rel="icon" href="../../assets/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../../assets/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pran Nòt">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>(function(){try{var s=localStorage.getItem('prannot.theme_vars');if(!s)return;var p=JSON.parse(s),r=document.documentElement;if(p.mode)r.setAttribute('data-theme-mode',p.mode);if(p.cardStyle)r.setAttribute('data-card-style',p.cardStyle);if(p.vars){for(var k in p.vars)r.style.setProperty(k,p.vars[k]);}if(p.fontHref){var l=document.createElement('link');l.id='prannot-custom-fonts';l.rel='stylesheet';l.href=p.fontHref;document.head.appendChild(l);}if(p.themeColor){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',p.themeColor);}}catch(e){}})();</script>
+  <link rel="stylesheet" href="../../assets/css/variables.css">
+  <link rel="stylesheet" href="../../assets/css/main.css">
+  <link rel="stylesheet" href="../../assets/css/navbar.css">
+  <link rel="stylesheet" href="../../assets/css/components.css">
+  <link rel="stylesheet" href="../../assets/css/admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Ale nan kontni prensipal</a>
+
+  <div class="admin-shell">
+    <aside id="admin-sidebar" class="admin-sidebar"></aside>
+
+    <main id="main" class="admin-main">
+      <div class="page-head">
+        <div>
+          <span class="eyebrow"><i data-lucide="message-square-heart" aria-hidden="true"></i><span data-i18n="admin.title"></span></span>
+          <h1 data-i18n="admin.nav_feedback">Avis ak doleyans</h1>
+          <p class="muted" data-i18n="feedback.admin_sub"></p>
+        </div>
+        <div class="page-head-actions">
+          <button type="button" class="btn btn-secondary" id="fb-refresh"><i data-lucide="refresh-cw" aria-hidden="true"></i><span data-i18n="common.retry"></span></button>
+        </div>
+      </div>
+
+      <div id="fb-setup-alert"></div>
+
+      <div class="admin-kpi-grid" id="fb-kpis">
+        <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+      </div>
+
+      <div class="grid grid-2 mb-8">
+        <section class="card">
+          <h2 class="card-title mb-4" data-i18n="feedback.distribution">Distribisyon zetwal yo</h2>
+          <div class="rating-bars" id="fb-distribution"></div>
+        </section>
+        <section class="card">
+          <h2 class="card-title mb-4" data-i18n="feedback.by_category">Pa sijè</h2>
+          <div class="rating-bars rating-bars-wide" id="fb-categories"></div>
+        </section>
+      </div>
+
+      <div class="tabs" role="tablist" id="fb-tabs">
+        <button type="button" class="tab" role="tab" aria-selected="true" data-kind="all"><i data-lucide="inbox" aria-hidden="true"></i><span data-i18n="common.all"></span><span class="badge badge-outline" data-count="all">0</span></button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-kind="review"><i data-lucide="star" aria-hidden="true"></i><span data-i18n="feedback.type_review"></span><span class="badge badge-outline" data-count="review">0</span></button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-kind="complaint"><i data-lucide="megaphone" aria-hidden="true"></i><span data-i18n="feedback.type_complaint"></span><span class="badge badge-outline" data-count="complaint">0</span></button>
+      </div>
+
+      <div class="admin-toolbar">
+        <div class="input-group">
+          <i data-lucide="search" aria-hidden="true"></i>
+          <input type="search" class="input" id="fb-search" data-i18n-placeholder="feedback.search_ph">
+        </div>
+        <select class="select" id="fb-rating" style="width:auto;min-width:150px;" aria-label="Zetwal">
+          <option value="all" data-i18n="feedback.filter_all_ratings"></option>
+          <option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option>
+        </select>
+        <select class="select" id="fb-status" style="width:auto;min-width:170px;" aria-label="Estati">
+          <option value="all" data-i18n="feedback.filter_all_status"></option>
+          <option value="new" data-i18n="feedback.status_new"></option>
+          <option value="read" data-i18n="feedback.status_read"></option>
+          <option value="resolved" data-i18n="feedback.status_resolved"></option>
+          <option value="published" data-i18n="feedback.filter_published"></option>
+        </select>
+      </div>
+
+      <div class="stack" id="fb-list"><div class="skeleton skeleton-card"></div></div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script type="module" src="../../assets/js/pages/admin-feedback.js?v=20261213"></script>
+</body>
+</html>
