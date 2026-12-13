@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gwoup — Pran Nòt</title>
+  <meta name="theme-color" content="#1B2A4A">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="icon" href="../assets/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pran Nòt">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>(function(){try{var s=localStorage.getItem('prannot.theme_vars');if(!s)return;var p=JSON.parse(s),r=document.documentElement;if(p.mode)r.setAttribute('data-theme-mode',p.mode);if(p.cardStyle)r.setAttribute('data-card-style',p.cardStyle);if(p.vars){for(var k in p.vars)r.style.setProperty(k,p.vars[k]);}if(p.fontHref){var l=document.createElement('link');l.id='prannot-custom-fonts';l.rel='stylesheet';l.href=p.fontHref;document.head.appendChild(l);}if(p.themeColor){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',p.themeColor);}}catch(e){}})();</script>
+  <link rel="stylesheet" href="../assets/css/variables.css">
+  <link rel="stylesheet" href="../assets/css/main.css">
+  <link rel="stylesheet" href="../assets/css/navbar.css">
+  <link rel="stylesheet" href="../assets/css/mobile-nav.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/network.css?v=20261213">
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="common.skip_content">Ale nan kontni prensipal</a>
+
+  <main id="main" class="app-main nw-page nw-group-page">
+    <div id="gp-setup"></div>
+    <div class="gp-shell" id="gp-shell">
+      <section class="gp-chat card" aria-labelledby="gp-title">
+        <header class="gp-head" id="gp-head">
+          <a class="btn-icon gp-back" href="./network.html" data-i18n-aria="common.back"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
+          <div class="skeleton" style="width:44px;height:44px;border-radius:14px"></div>
+          <div class="flex-1"><div class="skeleton skeleton-line" style="width:40%"></div></div>
+        </header>
+        <div class="gp-messages" id="gp-messages" aria-live="polite" tabindex="0"></div>
+        <div class="gp-typing" id="gp-typing" aria-live="polite"></div>
+        <form class="gp-composer" id="gp-composer" hidden>
+          <div class="gp-reply" id="gp-reply" hidden></div>
+          <div class="gp-composer-row">
+            <button type="button" class="btn-icon" id="gp-attach" data-i18n-aria="network.attach" data-i18n-title="network.attach"><i data-lucide="paperclip" aria-hidden="true"></i></button>
+            <button type="button" class="btn-icon" id="gp-share" data-i18n-aria="network.share_content" data-i18n-title="network.share_content"><i data-lucide="book-plus" aria-hidden="true"></i></button>
+            <textarea class="gp-input" id="gp-input" rows="1" maxlength="4000" data-i18n-placeholder="network.write_message" data-i18n-aria="network.write_message"></textarea>
+            <button type="submit" class="gp-send" id="gp-send" data-i18n-aria="network.send"><i data-lucide="send-horizontal" aria-hidden="true"></i></button>
+          </div>
+          <input type="file" id="gp-file" hidden accept="image/*,application/pdf,.doc,.docx,.ppt,.pptx,.txt,audio/*">
+        </form>
+        <div class="gp-join" id="gp-join" hidden></div>
+      </section>
+      <aside class="gp-side" id="gp-side"></aside>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script type="module" src="../assets/js/pages/group.js?v=20261213b"></script>
+</body>
+</html>

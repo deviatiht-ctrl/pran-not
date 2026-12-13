@@ -178,7 +178,7 @@ async function loadGroups() {
   try {
     const { data } = await db.from('pran_not_study_groups').select('*').order('created_at', { ascending: false });
     if (data) {
-      groups = data;
+      groups = data.filter((g) => !g.kind || g.kind === 'custom');
       await cacheSet('study_groups', groups);
       renderGroups();
     }
