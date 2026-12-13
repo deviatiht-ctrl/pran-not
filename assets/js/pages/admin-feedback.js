@@ -188,7 +188,9 @@ async function onAction(id, act) {
       maxLength: 2000,
     });
     if (value === null) return;
-    await update(id, { admin_reply: value || null, status: value && row.status === 'new' ? 'read' : row.status });
+    const patch = { admin_reply: value || null };
+    if (value && row.status === 'new') patch.status = 'read';
+    await update(id, patch);
   } else if (act === 'delete') {
     const ok = await confirmDialog({ title: t('feedback.delete_confirm'), message: row.message.slice(0, 160), confirmLabel: t('common.delete'), danger: true });
     if (!ok) return;
