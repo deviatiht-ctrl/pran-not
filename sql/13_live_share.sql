@@ -291,7 +291,11 @@ begin
     for v_g in select a.group_id from public.pran_not_live_audiences a
                  join public.pran_not_group_members gm on gm.group_id = a.group_id and gm.user_id = auth.uid()
                 where a.session_id = p_session loop
-      perform public.pran_not_share_to_group(v_g, 'note', p_note, 'copy', null);
+      begin
+        perform public.pran_not_share_to_group(v_g, 'note', p_note, 'copy', null);
+      exception when others then
+        raise notice 'live note share skipped for %: %', v_g, sqlerrm;
+      end;
     end loop;
   end if;
 end;
