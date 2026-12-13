@@ -107,7 +107,7 @@ function attachmentHtml(m) {
   if (m.kind === 'share') {
     const isNote = a.type === 'note';
     const canCopy = a.permission === 'copy' && m.user_id !== me.id;
-    const href = isNote ? appUrl(`pages/note-view.html?id=${encodeURIComponent(a.item_id)}`) : appUrl(`pages/review.html?deck=${encodeURIComponent(a.item_id)}`);
+    const href = isNote ? appUrl(`pages/note-view.html?id=${encodeURIComponent(a.item_id)}`) : appUrl(`pages/flashcards.html?deck=${encodeURIComponent(a.item_id)}`);
     return `<div class="gp-share">
       <span class="gp-share-icon ${isNote ? 'is-note' : 'is-deck'}">${icon(isNote ? 'file-text' : 'layers')}</span>
       <div class="gp-share-text">
@@ -121,7 +121,7 @@ function attachmentHtml(m) {
       </div></div>`;
   }
   if (m.kind === 'course') {
-    const days = (a.schedule_days || []).map((d) => t(`network.day_${d}`)).join(', ');
+    const days = (Array.isArray(a.schedule_days) ? a.schedule_days : []).map((d) => t(`network.day_${d}`)).join(', ');
     const hours = a.schedule_start_time ? `${String(a.schedule_start_time).slice(0, 5)}${a.schedule_end_time ? `–${String(a.schedule_end_time).slice(0, 5)}` : ''}` : '';
     return `<div class="gp-share gp-course" style="--course:${esc(/^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#F97316')}">
       <span class="gp-share-icon is-course">${icon('book-open')}</span>
@@ -258,8 +258,8 @@ const markRead = debounce(() => {
 /* ------------------------------------------------------------------
    Realtime : nouvo mesaj, prezans, moun k ap ekri
    ------------------------------------------------------------------ */
-function subscribe() {
-  channel = db.channel(`pran-not-group-${groupId}`, { config: { presence: { key: me.id } } });
+function subscribe(priv = true) {
+  channel = db.channel(`group:${groupId}`, { config: { private: priv, presence: { key: me.id } } });
   channel
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pran_not_group_messages', filter: `group_id=eq.${groupId}` }, async ({ new: row }) => {
       if (!members.has(row.user_id)) await loadMembers();
@@ -285,6 +285,11 @@ function subscribe() {
     })
     .subscribe(async (status) => {
       if (status === 'SUBSCRIBED') await channel.track({ at: Date.now() });
+      // Pwojè san Realtime Authorization : retounen sou kanal piblik la
+      if (priv && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+        db.removeChannel(channel);
+        subscribe(false);
+      }
     });
 }
 
@@ -428,9 +433,10 @@ async function openShareModal() {
   const draw = () => {
     const q = m.el.querySelector('#sh-q').value.trim().toLowerCase();
     const rows = (cache[kind] || []).filter((r) => !q || (r.title || r.name || '').toLowerCase().includes(q));
+    if (picked && !rows.some((r) => r.id === picked.id)) { picked = null; okBtn.disabled = true; }
     listEl.innerHTML = rows.length ? rows.map((r) => `
       <label class="sh-item">
-        <input type="radio" name="sh-item" value="${esc(r.id)}">
+        <input type="radio" name="sh-item" value="${esc(r.id)}" ${picked?.id === r.id ? 'checked' : ''}>
         <span class="icon-chip sm">${icon(kind === 'note' ? 'file-text' : kind === 'deck' ? 'layers' : 'book-open')}</span>
         <span class="flex-1 min-w-0"><strong class="truncate">${esc(r.title || r.name || '')}</strong>
           <span class="text-xs muted">${esc(kind === 'course' ? (r.professor || '') : formatDate(r.updated_at))}</span></span>
@@ -636,7 +642,11 @@ function manageMember(p) {
 async function loadShared() {
   const body = document.getElementById('gp-side-body');
   if (!body || sideTab !== 'shared') return;
-  const items = messages.filter((m) => !m.deleted_at && ['share', 'file', 'course'].includes(m.kind)).reverse();
+  const { data: rows, error } = await db.from('pran_not_group_messages').select('*')
+    .eq('group_id', groupId).in('kind', ['share', 'file', 'course']).is('deleted_at', null)
+    .order('created_at', { ascending: false }).limit(100);
+  if (sideTab !== 'shared') return;
+  const items = error ? messages.filter((m) => !m.deleted_at && ['share', 'file', 'course'].includes(m.kind)).reverse() : (rows || []);
   body.innerHTML = items.length ? `<div class="gp-shared">${items.map((m) => {
     const a = m.attachment || {};
     const ic = m.kind === 'file' ? (/^image\//.test(a.mime || '') ? 'image' : 'file') : m.kind === 'course' ? 'book-open' : a.type === 'note' ? 'file-text' : 'layers';
@@ -724,6 +734,9 @@ function renderInfoTab() {
   body.querySelector('#gp-delete')?.addEventListener('click', async () => {
     const ok = await confirmDialog({ title: t('network.delete_group'), message: t('network.delete_confirm'), danger: true, confirmLabel: t('common.delete') });
     if (!ok) return;
+    const { data: files } = await db.from('pran_not_group_messages').select('attachment').eq('group_id', groupId).eq('kind', 'file');
+    const paths = (files || []).map((f) => f.attachment?.path).filter(Boolean);
+    if (paths.length) await db.storage.from(FILE_BUCKET).remove(paths);
     const { error } = await db.from('pran_not_study_groups').delete().eq('id', groupId);
     if (error) { fail(error); return; }
     location.href = appUrl('pages/network.html');
@@ -767,7 +780,7 @@ function renderJoin() {
       <span class="nw-chip nw-chip-plain">${icon('users')}<span>${esc(t('network.members', { count: group.member_count }))}</span></span>
       <span class="nw-chip nw-chip-plain">${icon(group.join_policy === 'open' ? 'globe' : 'shield-check')}<span>${esc(policyLabel(group.join_policy))}</span></span>
     </div></div>`;
-  box.innerHTML = group.is_pending
+  box.innerHTML = group.is_pending && group.join_policy !== 'open'
     ? `<span class="nw-muted-pill">${icon('clock')}<span>${esc(t('network.pending_long'))}</span></span>`
     : `${group.join_policy === 'request' ? `<input class="input" id="gp-join-msg" maxlength="300" placeholder="${esc(t('network.request_message_ph'))}">` : ''}
        <button type="button" class="btn btn-primary" id="gp-join-btn">${icon(group.join_policy === 'open' ? 'log-in' : 'send')}<span>${esc(t(group.join_policy === 'open' ? 'network.join' : 'network.request_join'))}</span></button>`;

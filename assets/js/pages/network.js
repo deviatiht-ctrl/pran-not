@@ -204,7 +204,7 @@ function renderCommunities() {
 function groupCard(g) {
   let action;
   if (g.is_member) action = `<a class="btn btn-sm btn-secondary" href="${groupHref(g.id)}">${icon('message-circle')}<span>${esc(t('common.open'))}</span></a>`;
-  else if (g.is_pending) action = `<span class="nw-muted-pill">${icon('clock')}<span>${esc(t('network.pending'))}</span></span>`;
+  else if (g.is_pending && g.join_policy !== 'open') action = `<span class="nw-muted-pill">${icon('clock')}<span>${esc(t('network.pending'))}</span></span>`;
   else if (g.join_policy === 'open') action = `<button type="button" class="btn btn-sm btn-dark" data-join-open="${esc(g.id)}">${icon('log-in')}<span>${esc(t('network.join'))}</span></button>`;
   else action = `<button type="button" class="btn btn-sm btn-primary" data-request="${esc(g.id)}" data-name="${esc(g.name)}">${icon('send')}<span>${esc(t('network.request_join'))}</span></button>`;
   return `
