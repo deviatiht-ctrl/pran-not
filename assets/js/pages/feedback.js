@@ -148,6 +148,7 @@ async function onSubmit(e) {
     setRating(0);
     toast(t('feedback.sent'), 'success');
   } catch (err) {
+    if (!navigator.onLine) { console.error(err); toast(t('errors.network'), 'error'); return; }
     handleError(err);
   } finally {
     setLoading(btn, false);
