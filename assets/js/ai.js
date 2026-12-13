@@ -578,9 +578,28 @@ ${cleanHighlighted.length ? `Mots soulignés à définir dans "term_definitions"
 Texte brut du cours :
 ${safeRaw.slice(0, 16000)}`;
 
+    const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+    const callTutorWithRetry = async (payload, delayBeforeMs = 0) => {
+      if (delayBeforeMs > 0) await waitMs(delayBeforeMs);
+      try {
+        return await callEdge('tutor', payload);
+      } catch (err) {
+        lastError = err;
+        if (err?.code === 'not_authenticated' || err?.code === 'quota_exceeded') throw err;
+        await waitMs(2500);
+        try {
+          return await callEdge('tutor', payload);
+        } catch (err2) {
+          lastError = err2;
+          return null;
+        }
+      }
+    };
+
     let htmlRes = null;
     if (needsHtml) {
-      htmlRes = await callEdge('tutor', {
+      // Espacer légèrement après process-note pour éviter les erreurs 500/429 de rafale
+      htmlRes = await callTutorWithRetry({
         message: htmlPrompt,
         mode: 'standard',
         scope: 'global',
@@ -589,13 +608,14 @@ ${safeRaw.slice(0, 16000)}`;
         level: level || 'L1',
         language: 'fr',
         saveHistory: false,
-      }).catch((e) => { lastError = e; return null; });
+      }, partialEdge ? 1800 : 0);
     }
 
     let cleanedHtml = htmlRes?.reply ? cleanHtmlOutput(htmlRes.reply) : '';
 
     // Repli supplémentaire via ai-gateway (correct_text) si tutor a échoué ou tronqué le HTML
-    if (needsHtml && cleanedHtml.replace(/<[^>]+>/g, ' ').trim().length < 250) {
+    if (needsHtml && cleanedHtml.replace(/<[^>]+>/g, ' ').trim().length < 400) {
+      await waitMs(2000);
       const gwHtmlRes = await aiGateway({
         task: 'correct_text',
         faculty: faculty || 'autre',
@@ -613,7 +633,7 @@ ${safeRaw.slice(0, 16000)}`;
 
     let metaRes = null;
     if (needsMeta) {
-      metaRes = await callEdge('tutor', {
+      metaRes = await callTutorWithRetry({
         message: metaPrompt,
         mode: 'simple',
         scope: 'global',
@@ -622,7 +642,7 @@ ${safeRaw.slice(0, 16000)}`;
         level: level || 'L1',
         language: 'fr',
         saveHistory: false,
-      }).catch((e) => { lastError = e; return null; });
+      }, needsHtml ? 1500 : 0);
     }
     const rawParsedMeta = metaRes?.reply ? cleanAndParseJsonClient(metaRes.reply) : null;
     const parsedMeta = Array.isArray(rawParsedMeta) ? rawParsedMeta[0] : rawParsedMeta;

@@ -2044,7 +2044,7 @@ function renderStructuredExtras(st) {
       <div class="card card-sm mt-2" style="background:var(--c-surface-soft);border-left:4px solid #10B981;">
         <strong>📝 ${isFr ? `Questions & Réponses Examen (${examQa.length})` : `Kesyon & Repons Egzamen (${examQa.length})`}</strong>
         <ul class="text-sm mt-1 mb-0" style="padding-left:1.2em;">
-          ${examQa.slice(0, 3).map(q => `<li><strong>Q :</strong> ${esc(q.question)}</li>`).join('')}
+          ${examQa.slice(0, 4).map(q => `<li class="mb-1"><strong>Q :</strong> ${esc(q.question)}${q.answer ? `<br><span class="text-xs text-muted"><strong>R :</strong> ${esc(q.answer)}</span>` : ''}</li>`).join('')}
         </ul>
       </div>` : ''}
 
