@@ -13,26 +13,24 @@ const ICE_SERVERS = [
   { urls: 'stun:global.stun.twilio.com:3478' },
 ];
 
-function openChannel(sessionId, me, onReady) {
+function openChannel(sessionId, me, onBind) {
   const db = window.db;
-  const make = (priv) => db.channel(`live:${sessionId}`, {
-    config: { private: priv, broadcast: { self: false, ack: false }, presence: { key: me.id } },
+  const ch = db.channel(`live:${sessionId}`, {
+    config: { private: true, broadcast: { self: false, ack: false }, presence: { key: me.id } },
   });
+  onBind(ch);
   return new Promise((resolve) => {
-    let ch = make(true);
-    let triedPublic = false;
-    const subscribe = () => ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED') { onReady?.(ch); resolve(ch); }
-      if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !triedPublic) {
-        triedPublic = true;
+    let done = false;
+    ch.subscribe((status) => {
+      if (done) return;
+      if (status === 'SUBSCRIBED') { done = true; resolve(ch); return; }
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        done = true;
         db.removeChannel(ch);
-        ch = make(false);
-        onReady?.(null, ch);
-        subscribe();
+        onBind(null);
+        resolve(null);
       }
     });
-    onReady?.(null, ch);
-    subscribe();
   });
 }
 
@@ -52,8 +50,9 @@ export class LiveHost {
   }
 
   async start() {
-    await openChannel(this.sessionId, this.me, (_ready, pending) => {
-      if (pending) this.#bind(pending);
+    await openChannel(this.sessionId, this.me, (ch) => {
+      if (ch) this.#bind(ch);
+      else this.channel = null;
     });
     await this.channel.track({ role: 'host', name: this.me.name || '' });
     this.send('host-ready', {});
@@ -165,8 +164,9 @@ export class LiveListener {
   }
 
   async open() {
-    await openChannel(this.sessionId, this.me, (_ready, pending) => {
-      if (pending) this.#bind(pending);
+    await openChannel(this.sessionId, this.me, (ch) => {
+      if (ch) this.#bind(ch);
+      else this.channel = null;
     });
   }
 
