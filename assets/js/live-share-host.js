@@ -236,6 +236,7 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults, cutSegment
     const h = current;
     const id = session.id;
     h.endedAt = Date.now();
+    const cut = cutSegment?.();
     clearInterval(heartbeat);
     heartbeat = null;
     try { await host?.stop(); } catch { /* ignore */ }
@@ -243,7 +244,7 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults, cutSegment
     session = null;
     listeners = [];
     renderPanel();
-    try { await cutSegment?.(); } catch { /* ignore */ }
+    try { await cut; } catch { /* ignore */ }
     await waitForSegments(h, 90000);
     const { error } = await db.rpc('pran_not_live_end', { p_session: id, p_note: noteId || null });
     if (error) console.warn('[live-share] end', error.message);
