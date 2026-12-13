@@ -7,7 +7,7 @@
    - Déclenchement synchronisation Background Sync
    ===================================================================== */
 
-const CACHE_NAME = 'prannot-shell-v70';
+const CACHE_NAME = 'prannot-shell-v71';
 const PRECACHE_LOCAL = [
   './',
   './index.html',
@@ -53,7 +53,10 @@ const PRECACHE_LOCAL = [
   './assets/js/pages/courses.js',
   './assets/js/pages/course.js',
   './assets/js/pages/history.js',
-  './assets/js/pages/live-class.js',
+  './assets/js/pages/live-class.js?v=20261213',
+  './assets/js/pages/live-listen.js?v=20261213',
+  './assets/js/live-rtc.js',
+  './assets/js/live-share-host.js',
   './assets/js/pages/syllabus.js',
   './assets/js/pages/review.js',
   './assets/js/pages/flashcards.js',
@@ -70,7 +73,7 @@ const PRECACHE_LOCAL = [
   './assets/js/pages/group.js?v=20261213b',
   './assets/js/network-common.js',
   './assets/js/universities.js',
-  './assets/css/network.css?v=20261213',
+  './assets/css/network.css?v=20261213d',
   './assets/js/pages/settings.js',
   './pages/dashboard.html',
   './pages/notes.html',
@@ -95,6 +98,7 @@ const PRECACHE_LOCAL = [
   './pages/feedback.html',
   './pages/network.html',
   './pages/group.html',
+  './pages/live-listen.html',
   './pages/settings.html',
 ];
 

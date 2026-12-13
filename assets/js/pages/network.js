@@ -201,6 +201,23 @@ function renderCommunities() {
   icons(fac); icons(uni);
 }
 
+async function loadLiveStrip() {
+  const el = document.getElementById('nw-live-strip');
+  if (!el) return;
+  const { data, error } = await db.rpc('pran_not_live_shared_with_me', { p_limit: 20 });
+  if (error || !data?.length) { el.innerHTML = ''; return; }
+  const live = data.filter((s) => s.status === 'live' && !s.is_host);
+  el.innerHTML = `<div class="ls-strip">
+    ${live.map((s) => `<a class="ls-strip-item" href="${appUrl(`pages/live-listen.html?s=${encodeURIComponent(s.id)}`)}">
+      <span class="ls-live-dot" aria-hidden="true"></span>
+      <span class="min-w-0 flex-1"><strong class="truncate">${esc(s.title)}</strong>
+        <span class="text-xs muted truncate">${esc(t('liveshare.live_now'))} · ${esc(s.host?.full_name || '')}</span></span>
+      ${icon('headphones')}</a>`).join('')}
+    <a class="ls-strip-link" href="${appUrl('pages/live-listen.html')}">${icon('radio')}<span>${esc(t('liveshare.recent_link', { count: data.length }))}</span>${icon('chevron-right')}</a>
+  </div>`;
+  icons(el);
+}
+
 function groupCard(g) {
   let action;
   if (g.is_member) action = `<a class="btn btn-sm btn-secondary" href="${groupHref(g.id)}">${icon('message-circle')}<span>${esc(t('common.open'))}</span></a>`;
@@ -616,6 +633,7 @@ function bindDelegates() {
   }
   renderHero();
   renderCommunities();
+  loadLiveStrip();
   fillPeopleFilters();
   showTab(location.hash.replace('#', ''), { push: false });
   window.addEventListener('hashchange', () => showTab(location.hash.replace('#', ''), { push: false }));
