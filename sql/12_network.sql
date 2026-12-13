@@ -719,6 +719,8 @@ begin
   end if;
   if v_g.join_policy = 'open' then
     insert into public.pran_not_group_members (group_id, user_id, role) values (p_group, v_me, 'viewer') on conflict do nothing;
+    update public.pran_not_group_requests set status = 'accepted', decided_at = now()
+     where group_id = p_group and user_id = v_me and status = 'pending';
     return 'joined';
   end if;
   if exists (select 1 from public.pran_not_group_requests where group_id = p_group and user_id = v_me and status = 'pending') then
