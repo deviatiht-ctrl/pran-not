@@ -462,7 +462,7 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
   const chosenLang = 'fr';
   const cleanHighlighted = Array.isArray(highlightedTerms) ? highlightedTerms.filter(Boolean) : [];
   const safeRaw = String(rawText || '').trim();
-  const minHtmlChars = safeRaw.length > 800 ? 750 : 120;
+  const minHtmlChars = safeRaw.length > 2500 ? 2200 : (safeRaw.length > 800 ? 900 : 120);
   let partialEdge = null;
   let lastError = null;
 
@@ -520,20 +520,25 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
       Array.isArray(partialEdge?.exam_qa) && partialEdge.exam_qa.length >= 2
     );
 
-    const htmlPrompt = `Tu es le professeur et rédacteur académique d'élite de Pran Nòt en Haïti.
-MISSION : Transforme cette retranscription brute (qui contient du bruit oral, des répétitions et du créole/français mélangés) en une FICHE DE COURS UNIVERSITAIRE COMPLÈTE, RIGOUREUSE ET EXHAUSTIVE, rédigée EXCLUSIVEMENT EN FRANÇAIS ACADÉMIQUE.
+    const htmlPrompt = `Tu es le professeur agrégé et rédacteur académique d'élite de Pran Nòt en Haïti.
+MISSION CRUCIALE : Transforme cette retranscription brute d'amphithéâtre (qui contient du bruit oral, des répétitions et du code-switching français/créole) en une FICHE DE COURS UNIVERSITAIRE EXHAUSTIVE, LONGUE ET TRÈS DÉTAILLÉE, rédigée EXCLUSIVEMENT EN FRANÇAIS ACADÉMIQUE.
 
-RÈGLES STRICTES :
-1. ZÉRO créole, ZÉRO bruit oral (supprime les bavardages hors-sujet, micro, "[Kesyon]" isolés).
-2. EXHAUSTIVITÉ TOTALE : Restitue TOUS les concepts juridiques/scientifiques, TOUS les articles de loi (ex: Art. 65, 66, 67, 128, 185...), TOUS les délais (1 an, 5 ans, 20 ans...), TOUTES les institutions (DGII, Administration générale des impôts, Tribunal de première instance...), TOUTES les citations/auteurs (ex: formule de Tronchet « L'absent n'est ni mort ni vivant »), TOUS les exemples et cas concrets (ex: remariage frauduleux, Madame Bovary, envoi en possession, entretien de la famille).
-3. Structure OBLIGATOIREMENT ta réponse uniquement avec ces balises HTML propres (<h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote>) sans aucun texte hors HTML :
-<h2>1. Introduction & Contexte du Cours</h2>
-<h2>2. Développements Principaux & Notions Clés</h2>
-(Utilise des <h3> pour chaque grande notion, période ou régime)
-<h2>3. Auteurs, Doctrines & Textes de Référence</h2>
-<h2>4. Exemples Pratiques & Cas Concrets</h2>
-<h2>5. Points Essentiels à Maîtriser pour l'Examen</h2>
-(Liste claire avec <ul><li><strong>Concept</strong> : explication précise</li></ul>)
+RÈGLES ABSOLUES DE FIDÉLITÉ ET DE LONGUEUR (CRITIQUES) :
+1. INTERDICTION STRICTE DE RÉSUMER OU D'ABRÉGER : Ne fais PAS un court résumé ! Produis un cours complet et approfondi (au moins 1 200 à 2 200 mots) couvrant l'INTÉGRALITÉ des idées du début à la fin du texte brut.
+2. RESPECT RIGOUREUX DU SENS DU PROFESSEUR : Ne modifie JAMAIS le sens juridique, scientifique ou logique de ce que le professeur a enseigné. Conserve fidèlement ses distinctions, ses nuances, ses transitions et sa logique exacte. (Si le professeur a eu un lapsus oral manifeste sur un chiffre puis l'a corrigé ou précisé, signale la règle exacte sans dénaturer son propos).
+3. ZÉRO CRÉOLE, ZÉRO BRUIT ORAL : Supprime uniquement les bavardages hors-sujet, les tests de micro et les marqueurs "[Kesyon]" isolés, mais TRADUIS et INTÈGRE en français académique rigoureux TOUTES les explications importantes que le professeur a données en créole.
+4. EXHAUSTIVITÉ DES RÉFÉRENCES ET CHIFFRES : Conserve 100% des articles de loi, numéros de notes, pourcentages, délais, montants, institutions, auteurs, formules et exemples concrets cités (par ex. chaque article, chaque pourcentage comme 15% / 5%, chaque délai comme 1 an / 5 ans / 20 ans / 60 ans, chaque institution comme la DGII / Administration générale des impôts / Tribunal de première instance, chaque doctrine ou citation exacte, et chaque exemple concret/littéraire).
+5. STRUCTURE HTML OBLIGATOIRE (renvoie UNIQUEMENT du HTML propre avec <h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote> — sans aucun texte avant ou après) :
+<h2>1. Introduction et Contexte du Cours</h2>
+(Présente clairement le sujet, la problématique juridique/académique et le plan suivi par le professeur.)
+<h2>2. Développement Principal et Concepts Clés</h2>
+(Divise en plusieurs <h3> détaillés pour CHAQUE grande phase, notion ou règle du cours, avec des paragraphes développés, définitions précises, conditions, délais et mécanismes.)
+<h2>3. Textes Légaux, Auteurs et Références Citées</h2>
+(Liste et explique chaque article de loi, auteur, formule doctrinale ou institution mentionnée par le professeur.)
+<h2>4. Applications Pratiques et Exemples Concrets</h2>
+(Développe en détail tous les cas pratiques, calculs/pourcentages, situations familiales ou exemples concrets/littéraires donnés en classe.)
+<h2>5. Points Essentiels à Retenir pour l'Examen</h2>
+(Liste détaillée avec <ul><li><strong>Notion clé</strong> : explication complète, distinction et piège d'examen à éviter</li></ul>)
 
 Texte brut du cours :
 ${safeRaw.slice(0, 18000)}`;
