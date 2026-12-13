@@ -279,13 +279,20 @@ function bind() {
     const btn = e.currentTarget;
     setLoading(btn, true);
     try {
+      const clientId = `live-${sessionId}`;
+      const { data: existing } = await db.from('pran_not_notes').select('id')
+        .eq('user_id', me.id).eq('client_id', clientId).maybeSingle();
+      if (existing) {
+        location.href = appUrl(`pages/note-view.html?id=${existing.id}`);
+        return;
+      }
       const text = detail.transcript || '';
       const html = `<h2>${esc(detail.title)}</h2><p><em>${esc(t('liveshare.note_from', { name: detail.host?.full_name || '' }))} — ${esc(formatDate(detail.started_at))}</em></p>${text.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('')}`;
-      const { data, error } = await db.from('pran_not_notes').upsert({
-        user_id: me.id, client_id: `live-${sessionId}`, title: detail.title, content_html: html, content_text: text,
+      const { data, error } = await db.from('pran_not_notes').insert({
+        user_id: me.id, client_id: clientId, title: detail.title, content_html: html, content_text: text,
         raw_text: text, language: 'mix', capture_mode: 'audio', status: 'ready',
         live_started_at: detail.started_at, live_ended_at: detail.ended_at,
-      }, { onConflict: 'user_id,client_id' }).select('id').single();
+      }).select('id').single();
       if (error) throw error;
       toast(t('liveshare.saved_note'), 'success', {
         action: { label: t('common.open'), onClick: () => { location.href = appUrl(`pages/note-view.html?id=${data.id}`); } },
