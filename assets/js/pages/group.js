@@ -735,7 +735,7 @@ function renderInfoTab() {
     const ok = await confirmDialog({ title: t('network.delete_group'), message: t('network.delete_confirm'), danger: true, confirmLabel: t('common.delete') });
     if (!ok) return;
     const { data: files } = await db.from('pran_not_group_messages').select('attachment').eq('group_id', groupId).eq('kind', 'file');
-    const paths = (files || []).map((f) => f.attachment?.path).filter(Boolean);
+    const paths = (files || []).map((f) => f.attachment?.path).filter((p) => typeof p === 'string' && p.startsWith(`${groupId}/`));
     if (paths.length) await db.storage.from(FILE_BUCKET).remove(paths);
     const { error } = await db.from('pran_not_study_groups').delete().eq('id', groupId);
     if (error) { fail(error); return; }
