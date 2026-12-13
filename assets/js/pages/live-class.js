@@ -682,9 +682,9 @@ function renderTranscriptLog() {
 }
 
 function shareChunk(chunk) {
-  if (!liveShare?.active || chunk.liveShared) return;
+  if (!chunk.share || chunk.liveShared) return;
   chunk.liveShared = true;
-  liveShare.pushSegment({ blob: chunk.blob, mime: chunk.mime, duration: chunk.duration, text: chunk.transcript || chunk.liveDraft || '' })
+  liveShare.pushSegment(chunk.share, { blob: chunk.blob, mime: chunk.mime, duration: chunk.duration, text: chunk.transcript || chunk.liveDraft || '' })
     .catch((err) => console.warn('[live-share]', err));
 }
 
@@ -724,7 +724,7 @@ async function transcribeChunkItem(chunk) {
   renderTranscriptLog();
 }
 
-function enqueueChunk(blob, mime, durationSec) {
+function enqueueChunk(blob, mime, durationSec, startedAt) {
   if (!blob || blob.size < 400) return;
   const draft = liveSpeechBuffer.trim();
   liveSpeechBuffer = '';
@@ -736,11 +736,23 @@ function enqueueChunk(blob, mime, durationSec) {
     status: navigator.onLine ? 'transcribing' : 'queued',
     transcript: '',
     liveDraft: draft,
+    share: liveShare?.claim(startedAt) || null,
   };
   audioChunks.push(item);
   setStepDone(2, true);
   renderTranscriptLog();
   transcribeQueue = transcribeQueue.then(() => transcribeChunkItem(item));
+}
+
+const cutWaiters = [];
+
+// Fèmen segman an kounye a pou pataj la kòmanse/fini sou yon fwontyè segman.
+function cutSegment() {
+  if (!isRecording || !mediaRecorder || mediaRecorder.state === 'inactive') return Promise.resolve();
+  return new Promise((resolve) => {
+    cutWaiters.push(resolve);
+    try { mediaRecorder.stop(); } catch { resolve(); }
+  });
 }
 
 function spawnSegmentRecorder(mime) {
@@ -749,6 +761,7 @@ function spawnSegmentRecorder(mime) {
   const mr = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(recStream);
   mediaRecorder = mr;
   segElapsedSec = 0;
+  const startedAt = Date.now();
 
   mr.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) localParts.push(e.data);
@@ -756,7 +769,8 @@ function spawnSegmentRecorder(mime) {
   mr.onstop = () => {
     const actualMime = mr.mimeType || mime || 'audio/webm';
     const blob = new Blob(localParts, { type: actualMime });
-    enqueueChunk(blob, actualMime, segElapsedSec || 1);
+    enqueueChunk(blob, actualMime, segElapsedSec || 1, startedAt);
+    cutWaiters.splice(0).forEach((resolve) => resolve());
     if (isRecording) {
       spawnSegmentRecorder(mime);
     } else if (onStopHardwareCleanup) {
@@ -1296,6 +1310,7 @@ async function finishLiveClass({ withAi = true } = {}) {
   pageEnter();
   drawIdleMeter();
   liveShare = createLiveShare({
+    cutSegment,
     me: { id: user.id, name: profile?.full_name || '' },
     panelEl: document.getElementById('live-share-panel'),
     buttonEl: document.getElementById('live-share-live-btn'),

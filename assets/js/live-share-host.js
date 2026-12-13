@@ -12,12 +12,12 @@ import { LiveHost, MAX_LISTENERS } from './live-rtc.js';
 const AUDIO_BUCKET = 'pran-not-live-audio';
 const MAX_TARGETS = 12;
 
-export function createLiveShare({ me, panelEl, buttonEl, getDefaults }) {
+export function createLiveShare({ me, panelEl, buttonEl, getDefaults, cutSegment }) {
   const db = window.db;
   let session = null; // { id, title }
   let host = null;
   let stream = null;
-  let segIdx = 0;
+  let current = null; // { id, startedAt, endedAt, idx, pending }
   let heartbeat = null;
   let listeners = [];
   const pushInterim = debounce((text) => host?.pushInterim(text), 700);
@@ -65,7 +65,7 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults }) {
     });
     if (error) throw error;
     session = { id: data, title, targets: labels };
-    segIdx = 0;
+    current = { id: data, startedAt: Date.now(), endedAt: null, idx: 0, pending: 0 };
     listeners = [];
     host = new LiveHost({
       sessionId: data,
@@ -77,6 +77,7 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults }) {
     clearInterval(heartbeat);
     heartbeat = setInterval(() => { db.rpc('pran_not_live_heartbeat', { p_session: data }).then(() => {}); }, 60000);
     renderPanel();
+    cutSegment?.();
   }
 
   async function openStartModal() {
@@ -184,18 +185,37 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults }) {
 
   const uploads = new Set();
 
-  function pushSegment(seg) {
-    if (!session) return Promise.resolve();
-    const job = uploadSegment(seg).finally(() => uploads.delete(job));
+  // Yon segman pataje sèlman si anrejistreman l te kòmanse pandan pataj la.
+  function claim(segmentStartedAt) {
+    const h = current;
+    if (!h || !segmentStartedAt || segmentStartedAt < h.startedAt) return null;
+    if (h.endedAt && segmentStartedAt >= h.endedAt) return null;
+    h.pending++;
+    return h;
+  }
+
+  function release(h) {
+    if (h) h.pending = Math.max(0, h.pending - 1);
+  }
+
+  function pushSegment(h, seg) {
+    if (!h) return Promise.resolve();
+    const job = uploadSegment(h, seg).finally(() => { release(h); uploads.delete(job); });
     uploads.add(job);
     return job;
   }
 
-  async function uploadSegment({ blob, mime, duration, text }) {
-    const id = session.id;
-    const idx = segIdx++;
+  async function waitForSegments(h, ms) {
+    const until = Date.now() + ms;
+    while (h.pending > 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 300));
+    await Promise.allSettled([...uploads]);
+  }
+
+  async function uploadSegment(h, { blob, mime, duration, text }) {
+    const id = h.id;
+    const idx = h.idx++;
     const clean = String(text || '').trim();
-    if (clean) host?.pushTranscript({ idx, text: clean, at: new Date().toISOString() });
+    if (clean && h === current && !h.endedAt) host?.pushTranscript({ idx, text: clean, at: new Date().toISOString() });
     let path = null;
     if (blob && blob.size > 400) {
       const ext = (mime || '').includes('mp4') ? 'mp4' : (mime || '').includes('ogg') ? 'ogg' : 'webm';
@@ -213,7 +233,9 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults }) {
 
   async function end(noteId) {
     if (!session) return;
+    const h = current;
     const id = session.id;
+    h.endedAt = Date.now();
     clearInterval(heartbeat);
     heartbeat = null;
     try { await host?.stop(); } catch { /* ignore */ }
@@ -221,7 +243,8 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults }) {
     session = null;
     listeners = [];
     renderPanel();
-    await Promise.allSettled([...uploads]);
+    try { await cutSegment?.(); } catch { /* ignore */ }
+    await waitForSegments(h, 90000);
     const { error } = await db.rpc('pran_not_live_end', { p_session: id, p_note: noteId || null });
     if (error) console.warn('[live-share] end', error.message);
     else toast(t(noteId ? 'liveshare.ended_with_note' : 'liveshare.ended'), 'info');
@@ -233,6 +256,8 @@ export function createLiveShare({ me, panelEl, buttonEl, getDefaults }) {
   return {
     openStartModal,
     setStream,
+    claim,
+    release,
     pushSegment,
     interim: (text) => { if (session) pushInterim(text); },
     end,
