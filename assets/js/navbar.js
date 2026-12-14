@@ -85,7 +85,7 @@ export async function initAppChrome({
     <div class="nav-links">
       ${navItems.map((it) => {
         const cur = active === it.key || isCurrent(it.href.split('/').pop());
-        return `<a class="nav-link" href="${pageHref(it.href)}" ${cur ? 'aria-current="page"' : ''}>
+        return `<a class="nav-link" href="${pageHref(it.href)}" aria-label="${esc(it.label)}" ${cur ? 'aria-current="page"' : ''}>
           ${icon(it.icon)}<span>${esc(it.label)}</span>
         </a>`;
       }).join('')}
