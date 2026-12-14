@@ -7,7 +7,7 @@
    - Déclenchement synchronisation Background Sync
    ===================================================================== */
 
-const CACHE_NAME = 'prannot-shell-v72';
+const CACHE_NAME = 'prannot-shell-v73';
 const PRECACHE_LOCAL = [
   './',
   './index.html',
@@ -21,12 +21,12 @@ const PRECACHE_LOCAL = [
   './assets/icons/apple-touch-icon.png',
   './assets/logos/logo-sans-bg-light.png',
   './assets/logos/logo-horizontal.png',
-  './assets/css/variables.css?v=20261213e',
-  './assets/css/main.css?v=20261213e',
-  './assets/css/navbar.css?v=20261213e',
-  './assets/css/mobile-nav.css?v=20261213e',
-  './assets/css/components.css?v=20261213e',
-  './assets/css/admin.css?v=20261213e',
+  './assets/css/variables.css?v=20261214',
+  './assets/css/main.css?v=20261214',
+  './assets/css/navbar.css?v=20261214',
+  './assets/css/mobile-nav.css?v=20261214',
+  './assets/css/components.css?v=20261214',
+  './assets/css/admin.css?v=20261214',
   './assets/i18n/ht.json?v=20261207b',
   './assets/i18n/fr.json?v=20261207b',
   './assets/js/supabase.js',
@@ -73,7 +73,7 @@ const PRECACHE_LOCAL = [
   './assets/js/pages/group.js?v=20261213b',
   './assets/js/network-common.js',
   './assets/js/universities.js',
-  './assets/css/network.css?v=20261213e',
+  './assets/css/network.css?v=20261214',
   './assets/js/pages/settings.js',
   './pages/dashboard.html',
   './pages/notes.html',
