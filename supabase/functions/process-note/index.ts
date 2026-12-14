@@ -180,7 +180,23 @@ Deno.serve(async (req) => {
       language,
     };
 
-    // ---------- Étape A : version française exhaustive ----------
+    // ---------- Étapes A + C en parallèle : version française exhaustive & métadonnées ----------
+    // (C ne dépend pas de A ; les lancer ensemble divise presque par deux le temps d'attente.)
+    const metaPromise = runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
+      ...baseParams,
+      task: 'process_note',
+      prompt: buildMetaPrompt(rawText, coursesJson, highlightedTerms),
+      expectJson: true,
+      maxTokens: 8192,
+      cacheKeyPayload: { stage: 'meta', rawText, mode, language },
+    }).then((metaOut) => {
+      const rawMeta = Array.isArray(metaOut.result) ? metaOut.result[0] : metaOut.result;
+      return (rawMeta && typeof rawMeta === 'object' ? rawMeta : {}) as Record<string, unknown>;
+    }).catch((metaErr) => {
+      console.warn('[process-note] metadata stage failed, degrading gracefully:', metaErr);
+      return {} as Record<string, unknown>;
+    });
+
     const frOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
       ...baseParams,
       task: 'process_note',
@@ -214,23 +230,8 @@ Deno.serve(async (req) => {
       console.warn('[process-note] creole stage failed, continuing without content_html_ht:', htErr);
     }
 
-    // ---------- Étape C : métadonnées pédagogiques ----------
-    // Si elle échoue, on dégrade gracieusement au lieu de perdre la note.
-    let meta: Record<string, unknown> = {};
-    try {
-      const metaOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
-        ...baseParams,
-        task: 'process_note',
-        prompt: buildMetaPrompt(rawText, coursesJson, highlightedTerms),
-        expectJson: true,
-        maxTokens: 8192,
-        cacheKeyPayload: { stage: 'meta', rawText, mode, language },
-      });
-      const rawMeta = Array.isArray(metaOut.result) ? metaOut.result[0] : metaOut.result;
-      if (rawMeta && typeof rawMeta === 'object') meta = rawMeta as Record<string, unknown>;
-    } catch (metaErr) {
-      console.warn('[process-note] metadata stage failed, degrading gracefully:', metaErr);
-    }
+    // ---------- Étape C : métadonnées pédagogiques (lancée en parallèle de A) ----------
+    const meta = await metaPromise;
 
     const validCourseId = courses.some((c: { id: string }) => c.id === meta?.suggested_course_id)
       ? String(meta.suggested_course_id)
