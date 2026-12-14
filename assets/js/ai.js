@@ -527,7 +527,7 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
 MISSION CRUCIALE : Transforme cette retranscription brute d'amphithéâtre en une FICHE DE COURS UNIVERSITAIRE COMPLÈTE, RIGOUREUSE ET DENSE, rédigée EXCLUSIVEMENT EN FRANÇAIS ACADÉMIQUE.
 
 RÈGLES ABSOLUES DE FIDÉLITÉ, DE DENSITÉ ET DE COMPLÉTUDE :
-1. STYLE DENSE ET DIRECT (850 à 1 150 mots au total) : N'écris AUCUNE phrase de remplissage (évite « Le professeur a expliqué que... », « Dans ce cours nous allons voir... »). Va droit au contenu juridique/académique pour que TOUTES les 5 sections tiennent en entier sans être coupées à la fin !
+1. EXHAUSTIVITÉ TOTALE — RÈGLE NUMÉRO 1 : restitue TOUT le contenu du cours (chaque notion, définition, distinction, exemple, chiffre, débat). INTERDICTION de résumer ou condenser : ta fiche doit être AU MOINS aussi riche que le texte brut — en général nettement plus longue, car tu clarifies et structures chaque passage. Un étudiant absent doit pouvoir réviser l'intégralité du cours pour l'examen avec ton seul document. Si le texte brut est long, ta réponse doit être longue en conséquence. N'écris aucune phrase de remplissage (« Le professeur a expliqué que... », « Dans ce cours nous allons voir... »), mais n'économise JAMAIS la matière elle-même.
 2. RESPECT RIGOUREUX DU SENS DU PROFESSEUR : Ne modifie JAMAIS le sens juridique ou logique enseigné. Conserve fidèlement les distinctions, délais et règles exactes.
 3. ZÉRO CRÉOLE, ZÉRO BRUIT ORAL : Supprime les bavardages hors-sujet, tests de micro et marqueurs "[Kesyon]" isolés, tout en intégrant en français académique TOUTES les explications données en créole.
 4. EXHAUSTIVITÉ DES RÉFÉRENCES ET CHIFFRES : Inclus obligatoirement TOUS les articles de loi (ex: Art. 65, 66, 67 al. 1, 128, 185), TOUS les chiffres/pourcentages (ex: 1 an, 5 ans, 20 ans, 60 ans, 15 % des revenus réduits à 5 % de l'écart aux notes 141 et 793, + 5 % sur les créances), TOUTES les institutions (Ministre des Finances, Administration générale des impôts / DGII, Tribunal de première instance), la formule exacte de Tronchet (« L'absent n'est ni mort ni vivant »), l'envoi en possession, le remariage frauduleux (nullité, Art. 128) et les exemples concrets (Madame Bovary, conjoint parti 3 ans aux États-Unis ou au Canada).
@@ -541,7 +541,7 @@ RÈGLES ABSOLUES DE FIDÉLITÉ, DE DENSITÉ ET DE COMPLÉTUDE :
 (Liste concise et précise avec <ul><li><strong>Notion clé</strong> : règle exacte et piège d'examen</li></ul>)
 
 Texte brut du cours :
-${safeRaw.slice(0, 18000)}`;
+${safeRaw.slice(0, 60000)}`;
 
     const buildMetaPrompt = (sourceText) => `Tu es l'analyste académique de Pran Nòt. Analyse ce cours et retourne STRICTEMENT un objet JSON valide (sans texte avant ni après) :
 ${courseListHint}

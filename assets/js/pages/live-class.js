@@ -758,7 +758,7 @@ function cutSegment() {
 function spawnSegmentRecorder(mime) {
   if (!recStream || !isRecording) return;
   const localParts = [];
-  const mr = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(recStream);
+  const mr = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 96000 }) : new MediaRecorder(recStream);
   mediaRecorder = mr;
   segElapsedSec = 0;
   const startedAt = Date.now();
@@ -788,11 +788,15 @@ async function startLiveAudio() {
     return;
   }
   try {
+    // echoCancellation/noiseSuppression du navigateur DÉSACTIVÉS : ils traitent la voix
+    // du professeur (distante, dans une salle de cours) comme du bruit et l'atténuent fortement.
+    // La chaîne de traitement maison (coupe-bas, présence vocale, compresseur) fait ce travail
+    // de façon adaptée à l'amphithéâtre — mêmes réglages que la capture de la page Notes.
     rawStream = await navigator.mediaDevices.getUserMedia({
       audio: {
         channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
+        echoCancellation: false,
+        noiseSuppression: false,
         autoGainControl: true,
       },
     });
