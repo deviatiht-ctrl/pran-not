@@ -451,7 +451,7 @@ html[data-theme-mode="dark"] .gp-msg-author { color: hsl(var(--hue) 80% 75%); }
   .nw-community-foot > span:empty { display: none; }
   .nw-requests { grid-template-columns: 1fr; }
   .nw-group-page.app-main { padding-top: var(--sp-3); padding-left: 0; padding-right: 0; padding-bottom: 0; }
-  .gp-shell { height: calc(100dvh - var(--mobile-top-h, 56px) - var(--mobile-nav-h, 64px) - env(safe-area-inset-bottom) - 12px); min-height: 420px; }
+  .gp-shell { height: calc(100dvh - var(--mobile-top-h, 56px) - var(--mobile-nav-h, 64px) - var(--mobile-nav-gap, 0px) - env(safe-area-inset-bottom) - 12px); min-height: 420px; }
   .gp-chat { border-radius: 0; border-left: 0; border-right: 0; }
   .gp-msg-col { max-width: 84%; }
   .gp-messages { padding: var(--sp-3) var(--sp-3) var(--sp-2); }
