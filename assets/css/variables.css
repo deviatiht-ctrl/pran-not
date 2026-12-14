@@ -112,6 +112,7 @@
   --container-narrow: 760px;
   --nav-top-offset: 96px;           /* espace sous la navbar flottante */
   --mobile-nav-h: 68px;
+  --mobile-nav-gap: 10px;           /* barre du bas flottante */
   --tap: 44px;                      /* cible tactile minimale */
 
   /* Animations */

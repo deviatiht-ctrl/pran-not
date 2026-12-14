@@ -85,7 +85,7 @@ export async function initAppChrome({
     <div class="nav-links">
       ${navItems.map((it) => {
         const cur = active === it.key || isCurrent(it.href.split('/').pop());
-        return `<a class="nav-link" href="${pageHref(it.href)}" ${cur ? 'aria-current="page"' : ''}>
+        return `<a class="nav-link" href="${pageHref(it.href)}" aria-label="${esc(it.label)}" ${cur ? 'aria-current="page"' : ''}>
           ${icon(it.icon)}<span>${esc(it.label)}</span>
         </a>`;
       }).join('')}
@@ -148,10 +148,10 @@ export async function initAppChrome({
         <span class="notif-dot-badge" id="mob-notif-badge" hidden>0</span>
       </div>
       <button type="button" class="btn-icon" id="mob-search-btn" aria-label="${esc(t('nav.search'))}">${icon('search')}</button>
-      <a class="btn-icon" href="${pageHref('pages/library.html')}" aria-label="${esc(t('nav.library_full'))}">${icon('library')}</a>
-      <a class="btn-icon" href="${pageHref('pages/planner.html')}" aria-label="${esc(t('nav.planner'))}">${icon('calendar')}</a>
-      <a class="btn-icon" href="${pageHref('pages/settings.html')}" aria-label="${esc(t('nav.settings'))}">${icon('settings')}</a>
       <button type="button" class="nav-lang" id="mob-lang-btn" aria-label="${esc(t('nav.switch_lang'))}">${lang.toUpperCase()}</button>
+      <a class="mobile-top-avatar" href="${pageHref('pages/profile.html')}" aria-label="${esc(t('nav.profile'))}">
+        <span class="avatar">${profile?.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="">` : esc(avatarText)}</span>
+      </a>
     </div>`;
 
   // 3. Barre mobile Android (5 onglets équilibrés avec bouton Plis ouvrant Devoirs, Tests, etc.)
@@ -163,8 +163,8 @@ export async function initAppChrome({
     mobNav.setAttribute('aria-label', t('nav.mobile_label'));
     document.body.appendChild(mobNav);
   }
-  const isMoreActive = ['assignments', 'tests', 'planner', 'library', 'progress', 'feedback', 'network'].includes(active)
-    || isCurrent('network.html') || isCurrent('group.html') || isCurrent('assignments.html') || isCurrent('assignment.html') || isCurrent('tests.html') || isCurrent('test-session.html') || isCurrent('planner.html') || isCurrent('feedback.html');
+  const isMoreActive = ['assignments', 'tests', 'planner', 'library', 'progress', 'feedback', 'network', 'settings', 'profile'].includes(active)
+    || isCurrent('settings.html') || isCurrent('profile.html') || isCurrent('network.html') || isCurrent('group.html') || isCurrent('assignments.html') || isCurrent('assignment.html') || isCurrent('tests.html') || isCurrent('test-session.html') || isCurrent('planner.html') || isCurrent('feedback.html');
 
   const mobTabs = [
     { key: 'dashboard', href: 'pages/dashboard.html', icon: 'home', label: t('nav.home') },
@@ -198,6 +198,7 @@ export async function initAppChrome({
       { href: 'pages/progress.html', icon: 'bar-chart-2', label: t('nav.progress'), desc: t('nav.progress_desc') },
       { href: 'pages/profile.html', icon: 'user', label: t('nav.profile'), desc: t('nav.profile_desc') },
       { href: 'pages/feedback.html', icon: 'message-square-heart', label: t('nav.feedback'), desc: t('nav.feedback_desc') },
+      { href: 'pages/settings.html', icon: 'settings', label: t('nav.settings'), desc: t('nav.settings_desc') },
     ];
     const contentHtml = `
       <div class="mobile-more-grid">

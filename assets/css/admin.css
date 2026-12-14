@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-6);
-  background: var(--c-card);
+  background: linear-gradient(180deg, var(--c-card), var(--c-surface-2));
   position: sticky;
   top: 0;
   height: 100vh;
@@ -64,8 +64,9 @@
 }
 
 .admin-nav a[aria-current="page"] {
-  background: var(--c-accent-soft);
-  color: var(--c-accent-text);
+  background: var(--c-navy);
+  color: var(--c-on-navy);
+  box-shadow: 0 6px 14px rgba(15, 26, 48, 0.18);
 }
 
 .admin-main {

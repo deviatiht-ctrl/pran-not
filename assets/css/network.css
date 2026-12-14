@@ -435,7 +435,7 @@ html[data-theme-mode="dark"] .gp-msg-author { color: hsl(var(--hue) 80% 75%); }
   .nw-hero { padding: var(--sp-6) var(--sp-5); border-radius: var(--r-lg); margin-bottom: var(--sp-5); }
   .nw-hero-actions .btn { flex: 1; }
   .nw-stats strong { font-size: var(--fs-md); }
-  .nw-tabs { top: 8px; border-radius: var(--r-lg); }
+  .nw-tabs { top: calc(var(--mobile-top-h, 57px) + 6px); border-radius: var(--r-lg); scroll-margin-top: calc(var(--mobile-top-h, 57px) + 16px); }
   .nw-tabs button { flex: 0 0 auto; padding: 0 var(--sp-3); font-size: var(--fs-xs); }
   .nw-filters .select { flex: 1; min-width: 0; }
   .nw-toolbar .input-group { flex: 1 1 100%; width: auto; }
@@ -451,7 +451,7 @@ html[data-theme-mode="dark"] .gp-msg-author { color: hsl(var(--hue) 80% 75%); }
   .nw-community-foot > span:empty { display: none; }
   .nw-requests { grid-template-columns: 1fr; }
   .nw-group-page.app-main { padding-top: var(--sp-3); padding-left: 0; padding-right: 0; padding-bottom: 0; }
-  .gp-shell { height: calc(100dvh - var(--mobile-top-h, 56px) - var(--mobile-nav-h, 64px) - env(safe-area-inset-bottom) - 12px); min-height: 420px; }
+  .gp-shell { height: calc(100dvh - var(--mobile-top-h, 56px) - var(--mobile-nav-h, 64px) - var(--mobile-nav-gap, 0px) - env(safe-area-inset-bottom) - 12px); min-height: 420px; }
   .gp-chat { border-radius: 0; border-left: 0; border-right: 0; }
   .gp-msg-col { max-width: 84%; }
   .gp-messages { padding: var(--sp-3) var(--sp-3) var(--sp-2); }
