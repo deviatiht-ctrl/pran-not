@@ -22,6 +22,80 @@ function stripCodeFences(raw: string): string {
   return s;
 }
 
+// Découpe un texte long en morceaux ~size caractères, en cassant de préférence après
+// un saut de ligne ou une fin de phrase, avec `overlap` caractères du morceau
+// précédent fournis comme contexte (à ne pas répéter).
+function chunkPlainText(text: string, size: number, overlap = 350): { body: string; context: string }[] {
+  const chunks: { body: string; context: string }[] = [];
+  let pos = 0;
+  while (pos < text.length) {
+    let end = Math.min(pos + size, text.length);
+    if (end < text.length) {
+      const window = text.slice(pos, end);
+      const lastNl = window.lastIndexOf('\n');
+      const lastDot = window.lastIndexOf('. ');
+      const cut = Math.max(lastNl, lastDot);
+      if (cut > size * 0.5) end = pos + cut + (cut === lastDot ? 2 : 1);
+    }
+    const body = text.slice(pos, end);
+    const context = chunks.length ? text.slice(Math.max(0, pos - overlap), pos) : '';
+    chunks.push({ body, context });
+    pos = end;
+  }
+  return chunks;
+}
+
+// Découpe du HTML en morceaux ~size caractères en cassant juste après une balise
+// fermante, pour que chaque extrait traduit reste du HTML valide.
+function chunkHtml(html: string, size: number): string[] {
+  const chunks: string[] = [];
+  let pos = 0;
+  while (pos < html.length) {
+    let end = Math.min(pos + size, html.length);
+    if (end < html.length) {
+      const window = html.slice(pos, end);
+      const lastClose = Math.max(
+        window.lastIndexOf('</ul>'), window.lastIndexOf('</ol>'),
+        window.lastIndexOf('</p>'), window.lastIndexOf('</li>'),
+        window.lastIndexOf('</blockquote>'),
+      );
+      const gt = lastClose >= 0 ? window.indexOf('>', lastClose) : -1;
+      if (lastClose > size * 0.4 && gt > 0) end = pos + gt + 1;
+    }
+    chunks.push(html.slice(pos, end));
+    pos = end;
+  }
+  return chunks.filter((c) => c.trim().length > 0);
+}
+
+// Si le modèle a été coupé par la limite de tokens au milieu d'une balise ou d'une
+// ligne, on rogne proprement jusqu'à la dernière balise fermée complète.
+function stripTrailingPartial(html: string): string {
+  let s = html.trimEnd();
+  const lastGt = s.lastIndexOf('>');
+  const lastLt = s.lastIndexOf('<');
+  if (lastLt > lastGt) s = s.slice(0, lastLt);
+  if (!s.endsWith('>')) {
+    const fallback = s.lastIndexOf('>');
+    if (fallback > 0) s = s.slice(0, fallback + 1);
+  }
+  return s;
+}
+
+// Petit pool de concurrence pour ne pas dépasser les limites RPM des fournisseurs.
+async function runPool<T>(items: T[], concurrency: number, worker: (item: T, index: number) => Promise<string>): Promise<string[]> {
+  const results: string[] = new Array(items.length);
+  let next = 0;
+  async function lane() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await worker(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, lane));
+  return results;
+}
+
 function buildFrenchPrompt(rawText: string): string {
   return `Tu es l'analyste académique d'élite de Pran Nòt, la plateforme d'étude des universités haïtiennes.
 Le texte brut ci-dessous provient d'une transcription audio (ou de notes prises) en amphithéâtre, avec un professeur d'université en Haïti qui mélange naturellement français et créole haïtien.
@@ -59,6 +133,25 @@ Texte brut du cours à traiter :
 ${rawText}`;
 }
 
+function buildFrenchChunkPrompt(chunk: { body: string; context: string }, index: number, total: number): string {
+  return `Tu es l'analyste académique d'élite de Pran Nòt. Le texte ci-dessous est l'EXTRAIT ${index}/${total} d'une transcription audio d'un cours d'université en Haïti (français/créole mêlés).
+
+MISSION : Transforme cet extrait en HTML de cours universitaire COMPLET ET EXHAUSTIF, EN FRANÇAIS ACADÉMIQUE.
+
+RÈGLES ABSOLUES :
+1. Restitue TOUT le contenu de cet extrait : chaque notion, définition, distinction, exemple, chiffre, référence — INTERDICTION de résumer. Ta sortie doit être au moins aussi riche que l'extrait, en général plus longue car tu clarifies et structures.
+2. Couvre UNIQUEMENT le contenu de l'extrait ${index}/${total} : pas d'introduction générale du cours (sauf si elle est dans cet extrait), pas de conclusion globale, pas de section "Points essentiels pour l'examen" (elle sera produite à la fin par une autre étape).
+3. Utilise <h3> pour les thèmes de cet extrait, avec <p>, <ul>, <li>, <strong>, <blockquote>. PAS de <h2> ici : les grandes sections sont gérées au niveau du document complet — commence directement par les <h3>. Si l'extrait commence au milieu d'une phrase, commence simplement par restituer son contenu.
+4. Conserve TOUS les noms propres, articles de loi, chiffres, formules et citations exactes. Toute explication en créole est restituée intégralement en français académique — jamais traitée comme du bruit. Élimine seulement le vrai bruit (tests de micro, bavardages hors-sujet, répétitions de transcription).
+5. Réponds UNIQUEMENT avec le HTML, sans texte avant ni après, sans markdown.
+${chunk.context ? `
+CONTEXTE des ~350 caractères précédents (pour comprendre la continuité — NE PAS le restituer, il est déjà couvert) :
+...${chunk.context}
+` : ''}
+EXTRAIT ${index}/${total} À TRAITER :
+${chunk.body}`;
+}
+
 function buildCreolePrompt(frenchHtml: string): string {
   return `Ou se tradiktè pedagogik elit Pran Nòt, ki ekri yon vrè kreyòl ayisyen natif natal, limpid e natirèl (otograf ofisyèl).
 
@@ -73,6 +166,22 @@ RÈG ABSOLI :
 
 Fichen fransè pou tradui :
 ${frenchHtml}`;
+}
+
+function buildCreoleChunkPrompt(htmlChunk: string, index: number, total: number): string {
+  return `Ou se tradiktè pedagogik elit Pran Nòt, ki ekri yon vrè kreyòl ayisyen natif natal (otograf ofisyèl).
+
+MISSION : Tradui AN KREYÒL AYISYEN KONPLÈ ekstre HTML ${index}/${total} anba a, san rezime, san sote anyen.
+
+RÈG ABSOLI :
+1. Chak tit, paragraf, lis, non moun, atik lwa, chif ak egzanp DWE parèt nan vèsyon kreyòl la ak menm nivo detay — pa pi kout.
+2. 100% KREYÒL : pa kite okenn fraz fransè. Sèlman pwòp non moun, fòmil syantifik ak sitasyon legal ki rete menm jan an.
+3. Konsève EGZATEMAN menm baliz HTML yo (<h3>, <p>, <ul>, <li>, <ol>, <strong>, <em>, <blockquote>) nan menm lòd.
+4. Si ekstre a kòmanse oswa fini nan mitan yon fraz, tradui sa ki la a san ou pa ajoute anyen.
+5. Reponn SÈLMAN ak HTML la, san tèks anvan ni apre, san okenn makdoun.
+
+EKSTRE ${index}/${total} POU TRADUI :
+${htmlChunk}`;
 }
 
 function buildMetaPrompt(rawText: string, coursesJson: string, highlightedTerms: string[]): string {
@@ -197,15 +306,47 @@ Deno.serve(async (req) => {
       return {} as Record<string, unknown>;
     });
 
-    const frOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
-      ...baseParams,
-      task: 'process_note',
-      prompt: buildFrenchPrompt(rawText),
-      expectJson: false,
-      maxTokens: 16384,
-      cacheKeyPayload: { stage: 'fr', rawText, mode, language },
-    });
-    const contentHtml = stripCodeFences(String((frOut.result as { text?: string })?.text || ''));
+    // NB : les étapes HTML utilisent la tâche 'process_note_html', qui n'a PAS de prompt
+    // système seedé (celui de 'process_note' impose « Réponds uniquement en JSON valide »,
+    // ce qui cassait la génération HTML). La langue est forcée par étape ('fr'/'ht') pour
+    // que la règle de langue système ne contredise pas la langue de sortie attendue.
+    const FR_CHUNK = 14000;
+    let contentHtml = '';
+    let frProvider = '';
+    let frCached = false;
+    if (rawText.length <= FR_CHUNK) {
+      const frOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
+        ...baseParams,
+        language: 'fr',
+        task: 'process_note_html',
+        prompt: buildFrenchPrompt(rawText),
+        expectJson: false,
+        maxTokens: 16384,
+        cacheKeyPayload: { stage: 'fr', rawText, mode, language },
+      });
+      contentHtml = stripTrailingPartial(stripCodeFences(String((frOut.result as { text?: string })?.text || '')));
+      frProvider = String(frOut.provider || '');
+      frCached = Boolean(frOut.cached);
+    } else {
+      // Cours long : découpage en morceaux. Un seul appel de 16k tokens ne peut pas
+      // restituer exhaustivement 60-90k caractères — la fin serait tronquée en silence.
+      const chunks = chunkPlainText(rawText, FR_CHUNK);
+      const parts = await runPool(chunks, 2, async (chunk, i) => {
+        const out = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
+          ...baseParams,
+          language: 'fr',
+          task: 'process_note_html',
+          prompt: buildFrenchChunkPrompt(chunk, i + 1, chunks.length),
+          expectJson: false,
+          maxTokens: 16384,
+          cacheKeyPayload: { stage: 'fr-chunk', idx: i, body: chunk.body, mode, language },
+        });
+        frProvider = frProvider || String(out.provider || '');
+        return stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
+      });
+      const joined = parts.filter((part) => part && part.replace(/<[^>]+>/g, ' ').trim().length > 30).join('\n');
+      contentHtml = joined ? `<h2>Déroulement détaillé du cours</h2>\n${joined}` : '';
+    }
     if (contentHtml.replace(/<[^>]+>/g, ' ').trim().length < 120) {
       throw new Error('empty_french_content');
     }
@@ -214,17 +355,40 @@ Deno.serve(async (req) => {
     // Si elle échoue, on continue : le client sait produire un repli créole.
     let contentHtmlHt = '';
     try {
-      const htOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
-        ...baseParams,
-        task: 'process_note',
-        prompt: buildCreolePrompt(contentHtml.slice(0, 60000)),
-        expectJson: false,
-        maxTokens: 16384,
-        cacheKeyPayload: { stage: 'ht', srcHashLen: contentHtml.length, srcHead: contentHtml.slice(0, 4000), mode, language },
-      });
-      const htCandidate = stripCodeFences(String((htOut.result as { text?: string })?.text || ''));
-      if (htCandidate.replace(/<[^>]+>/g, ' ').trim().length >= 120) {
-        contentHtmlHt = htCandidate;
+      const HT_CHUNK = 11000;
+      if (contentHtml.length <= HT_CHUNK) {
+        const htOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
+          ...baseParams,
+          language: 'ht',
+          task: 'process_note_html',
+          prompt: buildCreolePrompt(contentHtml),
+          expectJson: false,
+          maxTokens: 16384,
+          cacheKeyPayload: { stage: 'ht', srcLen: contentHtml.length, src: contentHtml.slice(0, 12000), mode, language },
+        });
+        const htCandidate = stripTrailingPartial(stripCodeFences(String((htOut.result as { text?: string })?.text || '')));
+        if (htCandidate.replace(/<[^>]+>/g, ' ').trim().length >= 120) {
+          contentHtmlHt = htCandidate;
+        }
+      } else {
+        // Traduction intégrale par morceaux : aucun passage ne doit être abandonné.
+        const chunks = chunkHtml(contentHtml, HT_CHUNK);
+        const parts = await runPool(chunks, 2, async (chunk, i) => {
+          const out = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
+            ...baseParams,
+            language: 'ht',
+            task: 'process_note_html',
+            prompt: buildCreoleChunkPrompt(chunk, i + 1, chunks.length),
+            expectJson: false,
+            maxTokens: 16384,
+            cacheKeyPayload: { stage: 'ht-chunk', idx: i, src: chunk.slice(0, 12000), srcLen: chunk.length, mode, language },
+          });
+          return stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
+        });
+        const joinedHt = parts.filter((part) => part && part.replace(/<[^>]+>/g, ' ').trim().length > 20).join('\n');
+        if (joinedHt.replace(/<[^>]+>/g, ' ').trim().length >= 120) {
+          contentHtmlHt = joinedHt;
+        }
       }
     } catch (htErr) {
       console.warn('[process-note] creole stage failed, continuing without content_html_ht:', htErr);
@@ -282,7 +446,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return jsonResponse({ ok: true, ...structured, provider: frOut.provider, cached: frOut.cached });
+    return jsonResponse({ ok: true, ...structured, provider: frProvider, cached: frCached });
   } catch (err) {
     if (err instanceof QuotaExceededError) return errorResponse('quota_exceeded', err.message, 429);
     console.error('[process-note]', err);
