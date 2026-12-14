@@ -141,6 +141,14 @@ Deno.serve(async (req) => {
     const safeCourseId = (courseId && UUID_RE.test(String(courseId))) ? String(courseId) : null;
 
     let conversationId = body.conversationId || null;
+    if (conversationId) {
+      const { data: convOwner } = await auth.admin
+        .from('pran_not_tutor_conversations')
+        .select('user_id')
+        .eq('id', String(conversationId))
+        .maybeSingle();
+      if (!convOwner || convOwner.user_id !== auth.user.id) conversationId = null;
+    }
     if (shouldSaveHistory && !conversationId) {
       try {
         const { data: conv } = await auth.admin
@@ -159,7 +167,7 @@ Deno.serve(async (req) => {
     }
 
     if (conversationId) {
-      auth.admin.from('pran_not_tutor_messages').insert({
+      await auth.admin.from('pran_not_tutor_messages').insert({
         conversation_id: conversationId,
         user_id: auth.user.id,
         role: 'user',
