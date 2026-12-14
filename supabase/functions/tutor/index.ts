@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
         role: 'user',
         content: message,
         mode,
-      }).catch(() => {});
+      }).then(() => {}, () => {});
     }
 
     const history = Array.isArray(body.history)
