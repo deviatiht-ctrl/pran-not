@@ -220,15 +220,18 @@ function getApiKey(providerId: string): string | undefined {
 }
 
 function normalizeGeminiModel(m: string): string {
-  if (!m || /3\.5|flash-lite|preview|latest/i.test(m)) {
-    return 'gemini-2.5-flash';
+  // gemini-2.5-flash / 2.0 / 1.5 ne sont plus disponibles pour cette clé API
+  // (erreur 404 « no longer available »). Seul gemini-3.5-flash-lite répond.
+  if (!m || /2\.5|2\.0|1\.5|qwen|fake/i.test(m)) {
+    return 'gemini-3.5-flash-lite';
   }
   return m;
 }
 
 function normalizeGroqModel(m: string): string {
-  if (!m || /qwen|fake/i.test(m)) {
-    return 'llama-3.3-70b-versatile';
+  // llama-3.3-70b-versatile a été retiré du catalogue Groq (404 constant).
+  if (!m || /3\.3-70b|3\.2-11b|qwen|fake/i.test(m)) {
+    return 'openai/gpt-oss-120b';
   }
   return m;
 }
@@ -243,9 +246,7 @@ async function callGemini(
   const normPrimary = normalizeGeminiModel(model);
   const modelCandidates = [
     normPrimary,
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-1.5-flash',
+    'gemini-3.5-flash-lite',
   ].filter((m, i, arr) => m && arr.indexOf(m) === i);
 
   let lastErr: Error | null = null;
