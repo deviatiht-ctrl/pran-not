@@ -290,16 +290,30 @@ async function callGemini(
         generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
-      const res = await fetch(url, {
+      const doFetch = (cfg: Record<string, unknown>) => fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(45000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
-          generationConfig,
+          generationConfig: cfg,
         }),
       });
+
+      let res = await doFetch(generationConfig);
+      // Certains modèles (ex. gemini-3.5-flash-lite) rejettent thinkingConfig ou les
+      // grandes valeurs de maxOutputTokens avec un 400 INVALID_ARGUMENT peu explicite.
+      // On retente une fois avec une configuration simplifiée.
+      if (res.status === 400) {
+        const simplified: Record<string, unknown> = {
+          temperature: generationConfig.temperature,
+          maxOutputTokens: Math.min(Number(generationConfig.maxOutputTokens) || 8192, 8192),
+        };
+        if (generationConfig.responseMimeType) simplified.responseMimeType = generationConfig.responseMimeType;
+        console.warn(`[gemini] 400 on ${candidateModel}, retrying with simplified generationConfig`);
+        res = await doFetch(simplified);
+      }
 
       if (!res.ok) {
         const errText = await res.text();
@@ -379,7 +393,7 @@ async function callOpenAiCompat(
     body.response_format = { type: 'json_object' };
   }
 
-  const res = await fetch(endpoint, {
+  const doRequest = () => fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -389,6 +403,12 @@ async function callOpenAiCompat(
     signal: AbortSignal.timeout(45000),
     body: JSON.stringify(body),
   });
+
+  let res = await doRequest();
+  if (res.status === 429) {
+    await new Promise((r) => setTimeout(r, 3000));
+    res = await doRequest();
+  }
 
   if (!res.ok) {
     const errText = await res.text();
