@@ -71,14 +71,14 @@ function chunkHtml(html: string, size: number): string[] {
 // Si le modèle a été coupé par la limite de tokens au milieu d'une balise ou d'une
 // ligne, on rogne proprement jusqu'à la dernière balise fermée complète.
 function stripTrailingPartial(html: string): string {
+  // Rogne uniquement une balise laissée ouverte par une coupure de tokens
+  // (ex: "…<stro"). On ne supprime PAS le texte situé après la dernière balise
+  // fermée : quand un extrait source finit au milieu d'un élément, ce texte est
+  // une traduction valide qu'il faut conserver.
   let s = html.trimEnd();
   const lastGt = s.lastIndexOf('>');
   const lastLt = s.lastIndexOf('<');
   if (lastLt > lastGt) s = s.slice(0, lastLt);
-  if (!s.endsWith('>')) {
-    const fallback = s.lastIndexOf('>');
-    if (fallback > 0) s = s.slice(0, fallback + 1);
-  }
   return s;
 }
 
@@ -339,12 +339,12 @@ Deno.serve(async (req) => {
           prompt: buildFrenchChunkPrompt(chunk, i + 1, chunks.length),
           expectJson: false,
           maxTokens: 16384,
-          cacheKeyPayload: { stage: 'fr-chunk', idx: i, body: chunk.body, mode, language },
+          cacheKeyPayload: { stage: 'fr-chunk', idx: i, body: chunk.body, context: chunk.context, mode, language },
         });
         frProvider = frProvider || String(out.provider || '');
         return stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
       });
-      const joined = parts.filter((part) => part && part.replace(/<[^>]+>/g, ' ').trim().length > 30).join('\n');
+      const joined = parts.filter((part) => part && part.replace(/<[^>]+>/g, ' ').trim().length > 4).join('\n');
       contentHtml = joined ? `<h2>Déroulement détaillé du cours</h2>\n${joined}` : '';
     }
     if (contentHtml.replace(/<[^>]+>/g, ' ').trim().length < 120) {
@@ -385,7 +385,7 @@ Deno.serve(async (req) => {
           });
           return stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
         });
-        const joinedHt = parts.filter((part) => part && part.replace(/<[^>]+>/g, ' ').trim().length > 20).join('\n');
+        const joinedHt = parts.filter((part) => part && part.replace(/<[^>]+>/g, ' ').trim().length > 4).join('\n');
         if (joinedHt.replace(/<[^>]+>/g, ' ').trim().length >= 120) {
           contentHtmlHt = joinedHt;
         }
