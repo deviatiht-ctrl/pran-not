@@ -59,6 +59,9 @@ function renderStep() {
   const nextBtn = document.getElementById('next-btn');
   const finishBtn = document.getElementById('finish-btn');
   const levelSel = document.getElementById('onb-level');
+  // The submit handler lives outside readyPromise's callback, so keep the
+  // picker promise in the enclosing scope for the final profile update.
+  let uniListPromise = Promise.resolve(null);
 
   const readyPromise = (async () => {
     const { profile } = await requireAuth({ requireOnboarded: false });
@@ -79,7 +82,7 @@ function renderStep() {
     const waInput = document.getElementById('onb-whatsapp');
     if (profile?.full_name && nameInput && !nameInput.value.trim()) nameInput.value = profile.full_name;
     if (profile?.university && uniInput && !uniInput.value.trim()) uniInput.value = profile.university;
-    const uniListPromise = attachUniversityPicker(uniInput);
+    uniListPromise = attachUniversityPicker(uniInput);
     if (profile?.whatsapp_phone && waInput && !waInput.value.trim()) waInput.value = profile.whatsapp_phone;
     const waToggle = document.getElementById('onb-notify-wa');
     if (waToggle && !waToggle.dataset.userTouched) {
