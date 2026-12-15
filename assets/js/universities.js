@@ -1,13 +1,13 @@
 /* =====================================================================
    PRAN NÒT - universities.js
-   Lis ofisyèl inivèsite yo (sql/12_network.sql) pou chan "Inivèsite".
+   Repertwa indicatif inivèsite ann Ayiti; DESRS 2023 via FNUIPH.
    ===================================================================== */
 let cache = null;
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-// Indicative higher-education directory (DESRS 2023 via FNUIPH). Keep free
-// entry available because institutions can open, close, or change names.
+// FNUIPH relays the DESRS 2023 recognized higher-education list as indicative
+// and evolving. Keep free entry available because new schools open/change names.
 const FALLBACK_UNIVERSITIES = [
   'Université d’État d’Haïti (UEH)', 'Université Adventiste d’Haïti (UNAH)', 'Université Américaine des Cayes (UAC)',
   'Université Américaine des Sciences Modernes d’Haïti (UNASMOH)', 'Université Autonome de Port-au-Prince (UNAP)',
@@ -37,6 +37,7 @@ const FALLBACK_UNIVERSITIES = [
   'Université Espoir de Calvary Chapel (UECC)', 'Université Emmaüs', 'Université de Technologie d’Haïti (UNITECH)',
   'Université Edouard Genner', 'Université INUKA', 'Université Internationale d’Hispaniola (UNIDHI)',
   'Université Patronale d’Haïti (UNPH)', 'Université Internationale de la Caraïbe', 'Université Nelson Mandela (UNM)',
+  'Université la Renaissance d’Haïti (URH)', 'Université Américaine des Sciences et du Développement International (UNASDI)',
   'Université Libre du Sud-Est', 'Université du SEED International Institute of Tropical Agriculture (USITA)',
   'Université du Grand Sud d’Haïti (UGSH)', 'Université de Technologies et Sciences (UTS)', 'Université Yahvé Nissi (UNYN)',
   'Université Publique du Nord au Cap-Haïtien (UPNCH)', 'Université Publique de l’Artibonite aux Gonaïves (UPAG)',
@@ -60,7 +61,9 @@ export async function loadUniversities() {
 }
 
 export function universityLabel(u) {
-  return `${u.short_name} — ${u.name}`;
+  const short = norm(u.short_name);
+  const full = norm(u.name);
+  return !short || full.startsWith(short) ? u.name : `${u.short_name} — ${u.name}`;
 }
 
 /** Retounen id inivèsite ki koresponn ak tèks la, oswa null. */

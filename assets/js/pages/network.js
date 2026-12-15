@@ -168,8 +168,11 @@ async function loadMyGroups() {
    Dekouvri : fakilte, inivèsite, gwoup piblik
    ------------------------------------------------------------------ */
 function communityCard(c, type) {
-  const name = type === 'faculty' ? facultyName(c) : c.short_name;
-  const sub = type === 'faculty' ? '' : c.name;
+  const short = String(c.short_name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const full = String(c.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const repeatsName = type === 'university' && short && full.startsWith(short);
+  const name = type === 'faculty' ? facultyName(c) : (repeatsName ? c.name : c.short_name);
+  const sub = type === 'faculty' || repeatsName ? '' : c.name;
   const key = type === 'faculty' ? c.id : c.id;
   let action;
   if (!c.group_id) action = `<span class="nw-muted-pill">${esc(t('network.no_students_yet'))}</span>`;
@@ -195,9 +198,14 @@ function renderCommunities() {
   const fac = document.getElementById('nw-faculties');
   const uni = document.getElementById('nw-universities');
   const faculties = overview?.faculties || [];
-  const universities = overview?.universities || [];
+  const query = (document.getElementById('nw-universities-search')?.value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const universities = (overview?.universities || []).filter((u) =>
+    !query || [u.short_name, u.name, u.city].filter(Boolean).some((value) =>
+      String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(query)));
   fac.innerHTML = faculties.map((f) => communityCard(f, 'faculty')).join('');
-  uni.innerHTML = universities.map((u) => communityCard(u, 'university')).join('');
+  uni.innerHTML = universities.length
+    ? universities.map((u) => communityCard(u, 'university')).join('')
+    : emptyState({ icon: 'search', title: t('network.no_universities_match'), text: '' });
   icons(fac); icons(uni);
 }
 
@@ -612,6 +620,7 @@ function bindDelegates() {
   document.querySelectorAll('#nw-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   document.getElementById('nw-groups-search').addEventListener('input', debounce(renderGroups, 120));
   document.getElementById('nw-discover-search').addEventListener('input', debounce(loadDiscover, 350));
+  document.getElementById('nw-universities-search')?.addEventListener('input', debounce(renderCommunities, 120));
   ['nw-people-faculty', 'nw-people-university'].forEach((id) => document.getElementById(id).addEventListener('change', () => loadPeople()));
   document.getElementById('nw-people-search').addEventListener('input', debounce(() => loadPeople(), 350));
   document.getElementById('nw-people-more').addEventListener('click', () => loadPeople({ reset: false }));

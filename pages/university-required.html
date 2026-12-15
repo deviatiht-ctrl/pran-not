@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1B2A4A">
+  <title>Chwazi inivèsite ou — Pran Nòt</title>
+  <link rel="stylesheet" href="../assets/css/variables.css?v=20261214">
+  <link rel="stylesheet" href="../assets/css/main.css?v=20261214">
+  <link rel="stylesheet" href="../assets/css/components.css?v=20261214">
+  <link rel="stylesheet" href="../assets/css/university-required.css?v=1">
+</head>
+<body class="uni-required-page">
+  <main class="uni-required-wrap">
+    <section class="uni-required-card" aria-labelledby="uni-required-title">
+      <div class="uni-required-emblem" aria-hidden="true"><i data-lucide="landmark"></i></div>
+      <span class="uni-required-kicker" id="uni-required-kicker">YON TI DÈNYE ETAP</span>
+      <h1 id="uni-required-title">Ki inivèsite ou ye?</h1>
+      <p id="uni-required-description">Chwazi inivèsite ou pou n konekte w ak kominote etidyan li nan rezo a. N ap mande w sa yon sèl fwa.</p>
+      <form id="uni-required-form" class="uni-required-form">
+        <label for="required-university" id="uni-required-label">Inivèsite / lekòl siperyè</label>
+        <input class="input" id="required-university" name="university" type="text" maxlength="160" required autocomplete="off" placeholder="Chèche oswa ekri non inivèsite a">
+        <p class="uni-required-hint" id="uni-required-hint">Si w pa wè l nan lis la, ekri non konplè li. N ap ajoute l pou lòt etidyan ka jwenn li tou.</p>
+        <div class="uni-required-error" id="uni-required-error" role="alert" hidden></div>
+        <button class="btn btn-primary uni-required-submit" id="uni-required-submit" type="submit">
+          <span id="uni-required-submit-label">Konfime inivèsite mwen</span>
+          <i data-lucide="arrow-right" aria-hidden="true"></i>
+        </button>
+      </form>
+      <div class="uni-required-foot"><i data-lucide="users" aria-hidden="true"></i><span id="uni-required-footnote">Chwa w la ap konekte w ak lòt etidyan menm inivèsite a.</span></div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../assets/js/pages/university-required.js?v=1"></script>
+</body>
+</html>

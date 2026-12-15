@@ -1380,6 +1380,8 @@
     "faculties_sub": "Chaque faculté a sa communauté. Rejoignez-la pour échanger avec les étudiants de votre domaine.",
     "universities_title": "Universités",
     "universities_sub": "Une communauté par université avec les étudiants présents sur Pran Nòt.",
+    "search_universities": "Rechercher une université...",
+    "no_universities_match": "Aucune université ne correspond à cette recherche.",
     "public_groups_title": "Groupes d'étudiants",
     "public_groups_sub": "Groupes d'étude créés par les étudiants : révisions, projets, préparation d'examens...",
     "no_students_yet": "Pas encore d'étudiants",

@@ -1380,6 +1380,8 @@
     "faculties_sub": "Chak fakilte gen pwòp kominote li. Antre pou pale ak etidyan ki nan menm domèn avè w.",
     "universities_title": "Inivèsite yo",
     "universities_sub": "Kominote pou chak inivèsite ak etidyan ki la sou Pran Nòt.",
+    "search_universities": "Chèche yon inivèsite...",
+    "no_universities_match": "Pa gen inivèsite ki koresponn ak rechèch sa a.",
     "public_groups_title": "Gwoup etidyan yo",
     "public_groups_sub": "Gwoup etid etidyan yo kreye: revizyon, pwojè, preparasyon egzamen...",
     "no_students_yet": "Poko gen etidyan",

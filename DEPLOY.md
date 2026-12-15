@@ -24,6 +24,7 @@ Dans **SQL Editor**, exécutez dans cet ordre :
 4. `sql/04_admin.sql` (**modifiez d'abord `'admin@prannot.ht'` avec votre email administrateur réel**)
 5. `sql/05_seed.sql` (12 facultés, 12 badges, fournisseurs IA gratuits et prompts système)
 6. Puis `sql/06_library.sql` à `sql/13_live_share.sql` dans l'ordre (`11_feedback.sql` : avis étoilés et doléances des étudiants, page admin « Avis et doléances », avis publiés sur la page d'accueil ; `12_network.sql` : réseau étudiant — universités officielles, communautés automatiques faculté/université, groupes avec demandes, connexions, chat en temps réel (Realtime) et bucket privé `pran-not-group-files` ; `13_live_share.sql` : partage d'un cours en direct — audio WebRTC (5 auditeurs max, STUN public sans TURN), transcription en direct, segments audio dans le bucket privé `pran-not-live-audio`, page `pages/live-listen.html`)
+7. Exécutez ensuite `sql/14_feedback_campaign_link.sql`, `sql/15_university_picker.sql` et `sql/16_university_required.sql` dans l'ordre. Le dernier ajoute la confirmation obligatoire d'institution pour les profils sans université liée; un étudiant peut aussi ajouter une institution absente du répertoire, et sa communauté est créée automatiquement.
 
 ## 3. Configurer le frontend
 Ouvrez `assets/js/supabase.js` et remplacez :

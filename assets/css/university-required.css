@@ -1,0 +1,17 @@
+.uni-required-page { min-height: 100vh; background: radial-gradient(ellipse at 50% 0%, rgba(74, 116, 210, .14), transparent 55%), var(--bg, #f4f6fb); }
+.uni-required-wrap { min-height: 100vh; display: grid; place-items: center; padding: clamp(16px, 4vw, 44px); }
+.uni-required-card { width: min(100%, 560px); padding: clamp(24px, 6vw, 48px); border: 1px solid color-mix(in srgb, var(--border, #dce2ec) 75%, transparent); border-radius: 28px; background: var(--surface, #fff); box-shadow: 0 24px 80px rgba(27, 42, 74, .14); }
+.uni-required-emblem { width: 58px; height: 58px; display: grid; place-items: center; margin-bottom: 22px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #3457a7, #697de1); box-shadow: 0 10px 24px rgba(52, 87, 167, .25); }
+.uni-required-emblem svg { width: 26px; height: 26px; }
+.uni-required-kicker { color: var(--accent, #4969bd); font-size: .72rem; font-weight: 800; letter-spacing: .13em; }
+.uni-required-card h1 { margin: 9px 0 10px; color: var(--text, #1b2a4a); font-size: clamp(1.7rem, 6vw, 2.25rem); line-height: 1.16; }
+.uni-required-card > p { margin: 0; color: var(--muted, #667085); line-height: 1.65; }
+.uni-required-form { display: grid; gap: 11px; margin-top: 28px; }
+.uni-required-form label { color: var(--text, #1b2a4a); font-size: .9rem; font-weight: 700; }
+.uni-required-form .input { width: 100%; min-height: 50px; }
+.uni-required-hint { margin: 0; color: var(--muted, #667085); font-size: .82rem; line-height: 1.55; }
+.uni-required-submit { width: 100%; justify-content: center; min-height: 50px; margin-top: 7px; }
+.uni-required-foot { display: flex; align-items: flex-start; gap: 9px; margin-top: 25px; padding-top: 18px; border-top: 1px solid var(--border, #e4e8f0); color: var(--muted, #667085); font-size: .8rem; line-height: 1.5; }
+.uni-required-foot svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--accent, #4969bd); }
+.uni-required-error { padding: 11px 13px; border: 1px solid #efb6b6; border-radius: 12px; background: #fff4f4; color: #a52c2c; font-size: .86rem; }
+@media (max-width: 480px) { .uni-required-wrap { padding: 14px; } .uni-required-card { border-radius: 22px; } }
