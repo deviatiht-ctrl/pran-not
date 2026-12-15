@@ -82,6 +82,58 @@ function stripTrailingPartial(html: string): string {
   return s;
 }
 
+function htmlBodyBlocks(html: string): string[] {
+  return Array.from(String(html || '').matchAll(/<(?:p|li|blockquote)\b[^>]*>([\s\S]*?)<\/(?:p|li|blockquote)>/gi))
+    .map((match) => match[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/\s+/g, ' ').trim())
+    .filter((text) => text.length >= 24);
+}
+
+function sourcePoints(text: string): string[] {
+  return String(text || '').replace(/\r/g, '')
+    .split(/\n+|(?<=[.!?;])\s+/)
+    .map((part) => part.replace(/^[-*•\d.)\s]+/, '').trim())
+    .filter((part) => part.length >= 24);
+}
+
+// Metadata needs broad coverage, but should not send a full two-hour transcript
+// into a second, redundant model call. Sample evenly so the first, middle and last
+// topics all inform the compact summary and exam points.
+function compactMetadataSource(text: string, maxChars = 12000): string {
+  if (text.length <= maxChars) return text;
+  const sampleCount = 8;
+  const sampleSize = Math.floor(maxChars / sampleCount);
+  const lastStart = Math.max(0, text.length - sampleSize);
+  return Array.from({ length: sampleCount }, (_, i) => {
+    const start = Math.floor((lastStart * i) / (sampleCount - 1));
+    let end = Math.min(text.length, start + sampleSize);
+    const boundary = text.lastIndexOf('\n', end);
+    if (boundary > start + sampleSize * 0.65) end = boundary;
+    return `[Extrait ${i + 1}/${sampleCount}] ${text.slice(start, end).trim()}`;
+  }).join('\n\n');
+}
+
+function ensureStudyMetadata(meta: Record<string, unknown>, html: string, rawText: string): Record<string, unknown> {
+  const points = Array.from(new Set([...htmlBodyBlocks(html), ...sourcePoints(rawText)]));
+  const existing = Array.isArray(meta.takeaways)
+    ? meta.takeaways.map((x) => String(x || '').trim()).filter((x) => x.length >= 12)
+    : [];
+  meta.takeaways = Array.from(new Set([...existing, ...points])).slice(0, 6);
+  if (!String(meta.title || '').trim()) meta.title = (points[0] || rawText).slice(0, 80);
+  if (!String(meta.summary || '').trim()) meta.summary = points.slice(0, 4).join('\n\n') || rawText.slice(0, 700);
+  if (!String(meta.simple_explanation_fr || '').trim()) meta.simple_explanation_fr = points.slice(0, 3).join(' ') || rawText.slice(0, 500);
+  if (!Array.isArray(meta.keywords) || !meta.keywords.length) {
+    meta.keywords = Array.from(new Set(points.flatMap((p) => p.match(/\b[\p{L}][\p{L}-]{5,}\b/gu) || []))).slice(0, 6);
+  }
+  if (!Array.isArray(meta.exam_qa) || !meta.exam_qa.length) {
+    meta.exam_qa = points.slice(0, 3).map((point) => ({
+      question: 'Expliquez le point essentiel présenté dans le cours.',
+      answer: point,
+      explanation: 'La réponse reprend les éléments effectivement présents dans le cours.',
+    }));
+  }
+  return meta;
+}
+
 // Petit pool de concurrence pour ne pas dépasser les limites RPM des fournisseurs.
 async function runPool<T>(items: T[], concurrency: number, worker: (item: T, index: number) => Promise<string>): Promise<string[]> {
   const results: string[] = new Array(items.length);
@@ -106,9 +158,9 @@ RÈGLES ABSOLUES :
 
 1. EXHAUSTIVITÉ TOTALE — RÈGLE NUMÉRO 1 :
    - Restitue TOUT le contenu du cours : chaque notion, chaque définition, chaque distinction, chaque exemple, chaque chiffre, chaque débat, chaque digression pédagogique.
-   - INTERDICTION de résumer ou condenser le cours. Ta sortie doit être AU MOINS aussi riche en contenu que le texte brut — en général nettement plus longue, car tu clarifies, structures et reformules chaque passage.
+   - Couvre chaque point réel avec une explication complète, mais reste concise : ne répète pas les idées et n'ajoute aucun exemple absent de la source.
    - Un étudiant qui n'était PAS en classe doit pouvoir réviser l'intégralité du cours pour son examen UNIQUEMENT avec ton document, sans rien manquer.
-   - Si le texte brut est long, ta réponse doit être longue en conséquence. Ne produis JAMAIS un court résumé à la place du cours.
+   - Ne laisse jamais un titre sans explication ni une liste vide. Omet les sections absentes du cours.
 
 2. FIDÉLITÉ AU SENS DU PROFESSEUR :
    - Ne modifie JAMAIS le sens enseigné. Ne rajoute pas de notions que le professeur n'a pas abordées.
@@ -127,7 +179,7 @@ RÈGLES ABSOLUES :
    <h2>5. Points essentiels à maîtriser pour l'examen</h2>
    Si une section est vide parce que le professeur n'a rien dit de correspondant, omets-la plutôt que d'inventer.
 
-5. INTERDICTION des phrases de remplissage (« Dans ce cours, nous allons voir... », « Le professeur a expliqué que... » répété). Va droit au contenu. Mais n'économise JAMAIS la matière elle-même.
+5. Pas de phrases de remplissage ni de répétitions. Préserve toutes les informations réelles sans gonfler artificiellement le texte.
 
 Texte brut du cours à traiter :
 ${rawText}`;
@@ -139,10 +191,10 @@ function buildFrenchChunkPrompt(chunk: { body: string; context: string }, index:
 MISSION : Transforme cet extrait en HTML de cours universitaire COMPLET ET EXHAUSTIF, EN FRANÇAIS ACADÉMIQUE.
 
 RÈGLES ABSOLUES :
-1. Restitue TOUT le contenu de cet extrait : chaque notion, définition, distinction, exemple, chiffre, référence — INTERDICTION de résumer. Ta sortie doit être au moins aussi riche que l'extrait, en général plus longue car tu clarifies et structures.
+1. Restitue chaque notion, définition, distinction, exemple, chiffre et référence de l'extrait avec une explication complète, sans laisser de titre vide ni répéter la même idée.
 2. Couvre UNIQUEMENT le contenu de l'extrait ${index}/${total} : pas d'introduction générale du cours (sauf si elle est dans cet extrait), pas de conclusion globale, pas de section "Points essentiels pour l'examen" (elle sera produite à la fin par une autre étape).
 3. Utilise <h3> pour les thèmes de cet extrait, avec <p>, <ul>, <li>, <strong>, <blockquote>. PAS de <h2> ici : les grandes sections sont gérées au niveau du document complet — commence directement par les <h3>. Si l'extrait commence au milieu d'une phrase, commence simplement par restituer son contenu.
-4. Conserve TOUS les noms propres, articles de loi, chiffres, formules et citations exactes. Toute explication en créole est restituée intégralement en français académique — jamais traitée comme du bruit. Élimine seulement le vrai bruit (tests de micro, bavardages hors-sujet, répétitions de transcription).
+4. Conserve les noms propres, articles, chiffres, formules et citations. Restitue les explications en créole en français. Élimine seulement le bruit réel et les répétitions. Sois concis sans omettre de point de cours.
 5. Réponds UNIQUEMENT avec le HTML, sans texte avant ni après, sans markdown.
 ${chunk.context ? `
 CONTEXTE des ~350 caractères précédents (pour comprendre la continuité — NE PAS le restituer, il est déjà couvert) :
@@ -185,21 +237,21 @@ ${htmlChunk}`;
 }
 
 function buildMetaPrompt(rawText: string, coursesJson: string, highlightedTerms: string[]): string {
-  return `Tu es l'analyste académique de Pran Nòt. À partir du texte brut du cours ci-dessous, produis les métadonnées pédagogiques en JSON.
+  return `Tu es l'analyste académique de Pran Nòt. Produis les métadonnées pédagogiques à partir des extraits représentatifs du cours ci-dessous. Le contenu détaillé complet est déjà structuré séparément.
 
 RÈGLES :
 - "title" et "title_ht" : titre thématique précis et académique de la séance — INTERDICTION STRICTE de retourner une date.
-- "summary" (Français) : résumé académique dense en 2 à 3 paragraphes complets qui reprend les notions centrales du cours.
-- "summary_ht" (Kreyòl) : REZIME KOUT, SENP E TRÈ FASIL POU KONPRANN (4 à 6 phrases courtes ou 2 petits paragraphes). Kreyòl natif natal, SANS balises HTML.
-- "simple_explanation_fr" : explication simple étape par étape sans jargon, en français (SANS balises HTML).
-- "simple_explanation_ht" : eksplikasyon senp, etap pa etap an Kreyòl Ayisyen natif natal (SAN baliz HTML, san okenn fraz fransè).
-- "exam_qa" : 4 à 6 questions probables d'examen avec réponses modèles complètes ET les critères de notation / pièges à éviter.
-- "questions_for_professor" : 3 à 5 questions intelligentes et polies à poser au professeur.
+- "summary" (Français) : 1 à 2 paragraphes courts, sans répéter les notes détaillées.
+- "summary_ht" (Kreyòl) : 3 à 5 phrases simples et naturelles, sans HTML.
+- "simple_explanation_fr" : explication claire en 2 à 4 phrases, sans jargon.
+- "simple_explanation_ht" : eksplikasyon senp an 2 a 4 fraz natirèl.
+- "exam_qa" : 3 questions avec réponses courtes, fondées uniquement sur les notions ci-dessous.
+- "questions_for_professor" : 2 questions précises liées au contenu.
 - "corrections" : erreurs probables de transcription corrigées (noms propres, termes techniques).
 - "homework" : devoirs ou travaux explicitement mentionnés par le professeur (liste vide si aucun).
 - "implied_points" : déductions implicites formulées sobrement.
-- "takeaways" : 4 à 6 points clés indispensables pour l'examen.
-- "keywords" : 4 à 8 mots-clés du cours.
+- "takeaways" : 4 à 6 points concrets, avec une explication courte pour chaque point.
+- "keywords" : 4 à 6 mots-clés du cours.
 
 Cours existants de l'étudiant : ${coursesJson}
 
@@ -247,7 +299,7 @@ Retourne STRICTEMENT ce JSON valide, sans texte avant ni après :
   "suggested_course_id": "uuid du cours le plus pertinent parmi les cours existants, ou null"
 }
 ${highlightedTerms.length ? `\nMOTS / CONCEPTS SOULIGNÉS PAR L'ÉTUDIANT (À DÉFINIR OBLIGATOIREMENT DANS "term_definitions") : ${highlightedTerms.join(', ')}\n` : ''}
-Texte brut du cours :
+Extraits du cours (début, milieu et fin) :
 ${rawText}`;
 }
 
@@ -294,9 +346,9 @@ Deno.serve(async (req) => {
     const metaPromise = runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
       ...baseParams,
       task: 'process_note',
-      prompt: buildMetaPrompt(rawText, coursesJson, highlightedTerms),
+      prompt: buildMetaPrompt(compactMetadataSource(rawText), coursesJson, highlightedTerms),
       expectJson: true,
-      maxTokens: 8192,
+      maxTokens: 4096,
       cacheKeyPayload: { stage: 'meta', rawText, mode, language },
     }).then((metaOut) => {
       const rawMeta = Array.isArray(metaOut.result) ? metaOut.result[0] : metaOut.result;
@@ -310,7 +362,7 @@ Deno.serve(async (req) => {
     // système seedé (celui de 'process_note' impose « Réponds uniquement en JSON valide »,
     // ce qui cassait la génération HTML). La langue est forcée par étape ('fr'/'ht') pour
     // que la règle de langue système ne contredise pas la langue de sortie attendue.
-    const FR_CHUNK = 14000;
+    const FR_CHUNK = 9000;
     let contentHtml = '';
     let frProvider = '';
     let frCached = false;
@@ -321,7 +373,7 @@ Deno.serve(async (req) => {
         task: 'process_note_html',
         prompt: buildFrenchPrompt(rawText),
         expectJson: false,
-        maxTokens: 16384,
+        maxTokens: Math.min(5200, Math.max(2000, Math.ceil(rawText.length / 2))),
         cacheKeyPayload: { stage: 'fr', rawText, mode, language },
       });
       contentHtml = stripTrailingPartial(stripCodeFences(String((frOut.result as { text?: string })?.text || '')));
@@ -338,16 +390,21 @@ Deno.serve(async (req) => {
           task: 'process_note_html',
           prompt: buildFrenchChunkPrompt(chunk, i + 1, chunks.length),
           expectJson: false,
-          maxTokens: 16384,
+          maxTokens: Math.min(5200, Math.max(2000, Math.ceil(chunk.body.length / 2))),
           cacheKeyPayload: { stage: 'fr-chunk', idx: i, body: chunk.body, context: chunk.context, mode, language },
         });
         frProvider = frProvider || String(out.provider || '');
         return stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
       });
-      const joined = parts.filter((part) => part && part.replace(/<[^>]+>/g, ' ').trim().length > 4).join('\n');
+      if (parts.some((part) => htmlBodyBlocks(part).length === 0)) {
+        throw new Error('incomplete_french_chunk');
+      }
+      const joined = parts.join('\n');
       contentHtml = joined ? `<h2>Déroulement détaillé du cours</h2>\n${joined}` : '';
     }
-    if (contentHtml.replace(/<[^>]+>/g, ' ').trim().length < 120) {
+    const frenchBody = htmlBodyBlocks(contentHtml).join(' ');
+    const minimumBodyLength = Math.min(240, Math.max(60, Math.floor(rawText.length * 0.08)));
+    if (frenchBody.length < minimumBodyLength) {
       throw new Error('empty_french_content');
     }
 
@@ -363,7 +420,7 @@ Deno.serve(async (req) => {
           task: 'process_note_html',
           prompt: buildCreolePrompt(contentHtml),
           expectJson: false,
-          maxTokens: 16384,
+          maxTokens: Math.min(5200, Math.max(2000, Math.ceil(contentHtml.length / 2))),
           cacheKeyPayload: { stage: 'ht', srcLen: contentHtml.length, src: contentHtml.slice(0, 12000), mode, language },
         });
         const htCandidate = stripTrailingPartial(stripCodeFences(String((htOut.result as { text?: string })?.text || '')));
@@ -380,7 +437,7 @@ Deno.serve(async (req) => {
             task: 'process_note_html',
             prompt: buildCreoleChunkPrompt(chunk, i + 1, chunks.length),
             expectJson: false,
-            maxTokens: 16384,
+            maxTokens: Math.min(5200, Math.max(2000, Math.ceil(chunk.length / 2))),
             cacheKeyPayload: { stage: 'ht-chunk', idx: i, src: chunk.slice(0, 12000), srcLen: chunk.length, mode, language },
           });
           return stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
@@ -395,7 +452,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- Étape C : métadonnées pédagogiques (lancée en parallèle de A) ----------
-    const meta = await metaPromise;
+    const meta = ensureStudyMetadata(await metaPromise, contentHtml, rawText);
 
     const validCourseId = courses.some((c: { id: string }) => c.id === meta?.suggested_course_id)
       ? String(meta.suggested_course_id)

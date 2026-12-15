@@ -459,13 +459,49 @@ function cleanHtmlOutput(raw) {
   return s;
 }
 
+function extractStudyPoints(htmlOrText, rawFallback = '') {
+  const html = String(htmlOrText || '');
+  const cleanBlock = (m) => m[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
+  const listBlocks = [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map(cleanBlock).filter((s) => s.length >= 24);
+  const proseBlocks = [...html.matchAll(/<(?:p|blockquote)\b[^>]*>([\s\S]*?)<\/(?:p|blockquote)>/gi)]
+    .map(cleanBlock)
+    .filter((s) => s.length >= 24);
+  const plain = (html.replace(/<[^>]+>/g, ' ') || String(rawFallback || ''))
+    .replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
+  const candidates = listBlocks.length ? listBlocks : (proseBlocks.length ? proseBlocks : plain.split(/(?<=[.!?;])\s+/).map((s) => s.trim()));
+  const unique = [];
+  const seen = new Set();
+  for (const item of candidates) {
+    const point = item.replace(/^[-*•\d.)\s]+/, '').trim();
+    const key = point.toLowerCase();
+    if (point.length < 24 || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(point.slice(0, 320));
+    if (unique.length >= 6) break;
+  }
+  if (!unique.length && plain) unique.push(plain.slice(0, 320));
+  return unique;
+}
+
+function sampleForMetadata(text, maxChars = 6500) {
+  const source = String(text || '').trim();
+  if (source.length <= maxChars) return source;
+  const count = 6;
+  const size = Math.floor(maxChars / count);
+  const lastStart = Math.max(0, source.length - size);
+  return Array.from({ length: count }, (_, i) => {
+    const start = Math.floor(lastStart * i / (count - 1));
+    return source.slice(start, start + size);
+  }).join('\n\n');
+}
+
 /** Structuration complète d'une note brute + suggestion de cours. */
 export async function processNote({ rawText, highlightedTerms = [], language, faculty, level, courses = [], noteId, mode = 'standard' } = {}) {
   // Les notes structurées principales doivent toujours être rédigées exclusivement en Français académique.
   const chosenLang = 'fr';
   const cleanHighlighted = Array.isArray(highlightedTerms) ? highlightedTerms.filter(Boolean) : [];
   const safeRaw = String(rawText || '').trim();
-  const minHtmlChars = safeRaw.length > 2500 ? 2200 : (safeRaw.length > 800 ? 900 : 120);
+  const minHtmlChars = Math.min(1800, Math.max(180, Math.ceil(safeRaw.length * 0.18)));
   let partialEdge = null;
   let lastError = null;
 
@@ -491,7 +527,13 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
     const htmlPlainLen = candidate?.content_html
       ? String(candidate.content_html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length
       : 0;
-    const hasRichContentHtml = htmlPlainLen >= minHtmlChars && !isClearlyHaitianCreole(candidate.content_html);
+    const bodyPlainLen = candidate?.content_html
+      ? [...String(candidate.content_html).matchAll(/<(?:p|li|blockquote)\b[^>]*>([\s\S]*?)<\/(?:p|li|blockquote)>/gi)]
+        .map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter((s) => s.length >= 20)
+        .join(' ').length
+      : 0;
+    const hasRichContentHtml = htmlPlainLen >= minHtmlChars && bodyPlainLen >= Math.min(240, Math.max(60, Math.floor(safeRaw.length * 0.08))) && !isClearlyHaitianCreole(candidate.content_html);
     const hasExamQa = Array.isArray(candidate?.exam_qa) && candidate.exam_qa.length >= 2;
     const hasSimpleFr = Boolean(candidate?.simple_explanation_fr && String(candidate.simple_explanation_fr).trim().length >= 30);
 
@@ -510,6 +552,17 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
     }
   }
 
+  // The legacy client fallback accepts one short prompt only. Never feed it a
+  // truncated prefix of a long lecture: keep the entire source in the local
+  // draft instead, and let the UI report that server AI was unavailable.
+  if (safeRaw.length > 30000 && !partialEdge?.content_html) {
+    return {
+      ...createClientFallbackStructuredNote({ rawText: safeRaw, faculty, level, courses }),
+      isOfflineFallback: true,
+      fallbackReason: lastError?.userMessage || lastError?.message || '',
+    };
+  }
+
   // Repli robuste en 2 appels parallèles ciblés via tutor (HTML Français exhaustif + Métadonnées JSON compactes)
   try {
     const courseListHint = courses.length ? `Cours existants : ${JSON.stringify(courses.map(c => ({ id: c.id, name: c.name })))}` : '';
@@ -520,28 +573,32 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
       partialEdge?.summary &&
       partialEdge?.summary_ht &&
       partialEdge?.simple_explanation_fr &&
-      Array.isArray(partialEdge?.exam_qa) && partialEdge.exam_qa.length >= 2
+      Array.isArray(partialEdge?.exam_qa) && partialEdge.exam_qa.length >= 2 &&
+      Array.isArray(partialEdge?.takeaways) && partialEdge.takeaways.filter((x) => String(x || '').trim().length >= 12).length >= 3 &&
+      Array.isArray(partialEdge?.keywords) && partialEdge.keywords.length >= 3 &&
+      Array.isArray(partialEdge?.questions_for_professor) && partialEdge.questions_for_professor.length >= 2 &&
+      (!cleanHighlighted.length || (Array.isArray(partialEdge?.term_definitions) && partialEdge.term_definitions.length >= cleanHighlighted.length))
     );
 
     const htmlPrompt = `Tu es le professeur agrégé et rédacteur académique d'élite de Pran Nòt en Haïti.
 MISSION CRUCIALE : Transforme cette retranscription brute d'amphithéâtre en une FICHE DE COURS UNIVERSITAIRE COMPLÈTE, RIGOUREUSE ET DENSE, rédigée EXCLUSIVEMENT EN FRANÇAIS ACADÉMIQUE.
 
 RÈGLES ABSOLUES DE FIDÉLITÉ, DE DENSITÉ ET DE COMPLÉTUDE :
-1. EXHAUSTIVITÉ TOTALE — RÈGLE NUMÉRO 1 : restitue TOUT le contenu du cours (chaque notion, définition, distinction, exemple, chiffre, débat). INTERDICTION de résumer ou condenser : ta fiche doit être AU MOINS aussi riche que le texte brut — en général nettement plus longue, car tu clarifies et structures chaque passage. Un étudiant absent doit pouvoir réviser l'intégralité du cours pour l'examen avec ton seul document. Si le texte brut est long, ta réponse doit être longue en conséquence. N'écris aucune phrase de remplissage (« Le professeur a expliqué que... », « Dans ce cours nous allons voir... »), mais n'économise JAMAIS la matière elle-même.
+1. Conserve toutes les notions réelles. Donne une explication complète par point, mais reste concis : ne répète pas les idées et ne gonfle pas le texte.
 2. RESPECT RIGOUREUX DU SENS DU PROFESSEUR : Ne modifie JAMAIS le sens juridique ou logique enseigné. Conserve fidèlement les distinctions, délais et règles exactes.
-3. ZÉRO CRÉOLE, ZÉRO BRUIT ORAL : Supprime les bavardages hors-sujet, tests de micro et marqueurs "[Kesyon]" isolés, tout en intégrant en français académique TOUTES les explications données en créole.
-4. EXHAUSTIVITÉ DES RÉFÉRENCES ET CHIFFRES : Inclus obligatoirement TOUS les articles de loi (ex: Art. 65, 66, 67 al. 1, 128, 185), TOUS les chiffres/pourcentages (ex: 1 an, 5 ans, 20 ans, 60 ans, 15 % des revenus réduits à 5 % de l'écart aux notes 141 et 793, + 5 % sur les créances), TOUTES les institutions (Ministre des Finances, Administration générale des impôts / DGII, Tribunal de première instance), la formule exacte de Tronchet (« L'absent n'est ni mort ni vivant »), l'envoi en possession, le remariage frauduleux (nullité, Art. 128) et les exemples concrets (Madame Bovary, conjoint parti 3 ans aux États-Unis ou au Canada).
-5. STRUCTURE HTML OBLIGATOIRE (renvoie UNIQUEMENT du HTML propre avec <h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote> — sans aucun texte avant ou après, et sans balises vides) :
+3. Intègre en français toutes les explications en créole et élimine seulement le bruit réel.
+4. Garde les références et chiffres de la source. N'ajoute aucun exemple, chiffre ou notion absent du texte brut.
+5. STRUCTURE HTML OBLIGATOIRE (renvoie UNIQUEMENT du HTML propre avec <h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote> — sans aucun texte avant ou après, sans balises vides et sans titre ni puce sans explication) :
 <h2>1. Introduction et Contexte du Cours</h2>
 <h2>2. Développement Principal et Concepts Clés</h2>
-(Utilise des <h3> pour chaque période/thème : présomption d'absence et délais, déclaration d'absence, administration et entretien de la famille par l'AGI/DGII, envoi en possession, fin de l'absence et effets sur le mariage. Remplis chaque <ul><li> avec les chiffres exacts.)
+(Utilise des <h3> uniquement pour les thèmes présents dans la source. Remplis chaque puce avec une notion et son explication.)
 <h2>3. Textes Légaux, Auteurs et Références Citées</h2>
 <h2>4. Applications Pratiques et Exemples Concrets</h2>
 <h2>5. Points Essentiels à Retenir pour l'Examen</h2>
-(Liste concise et précise avec <ul><li><strong>Notion clé</strong> : règle exacte et piège d'examen</li></ul>)
+(Chaque point essentiel doit reprendre une idée réellement expliquée dans le cours.)
 
 Texte brut du cours :
-${safeRaw.slice(0, 60000)}`;
+${safeRaw.slice(0, 30000)}`;
 
     const buildMetaPrompt = (sourceText) => `Tu es l'analyste académique de Pran Nòt. Analyse ce cours et retourne STRICTEMENT un objet JSON valide (sans texte avant ni après) :
 ${courseListHint}
@@ -633,9 +690,9 @@ ${sourceText}`;
 
     let metaRes = null;
     if (needsMeta) {
-      const metaSrc = cleanedHtml.length >= 800
-        ? cleanedHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 6500)
-        : safeRaw.slice(0, 6500);
+    const metaSrc = sampleForMetadata(cleanedHtml.length >= 800
+      ? cleanedHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+      : safeRaw);
       metaRes = await callTutorWithRetry({
         message: buildMetaPrompt(metaSrc),
         mode: 'simple',
@@ -669,6 +726,15 @@ ${sourceText}`;
           ? partialEdge.implied_points
           : (parsedMeta?.implied_points || []),
       };
+      const evidencePoints = extractStudyPoints(finalContentHtml, safeRaw);
+      const modelPoints = Array.isArray(merged.takeaways)
+        ? merged.takeaways.map((x) => String(x || '').trim()).filter((x) => x.length >= 12)
+        : [];
+      merged.takeaways = Array.from(new Set([...modelPoints, ...evidencePoints])).slice(0, 6);
+      if (!merged.summary) merged.summary = evidencePoints.slice(0, 3).join('\n\n') || safeRaw.slice(0, 700);
+      if (!Array.isArray(merged.keywords) || !merged.keywords.length) {
+        merged.keywords = Array.from(new Set(evidencePoints.flatMap((p) => p.match(/\b[\p{L}][\p{L}-]{5,}\b/gu) || []))).slice(0, 6);
+      }
       if (!merged.content_text && merged.content_html) {
         merged.content_text = merged.content_html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       }
@@ -737,6 +803,10 @@ export function createClientFallbackStructuredNote({ rawText = '', faculty = '',
     .split(/\n\s*\n/)
     .map(p => p.trim())
     .filter(Boolean);
+  const studyPoints = safeText
+    .split(/\r?\n+|(?<=[.!?;])\s+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 24);
 
   const words = safeText.split(/\s+/).filter(w => w.length > 4);
   const freq = {};
@@ -751,18 +821,11 @@ export function createClientFallbackStructuredNote({ rawText = '', faculty = '',
     .slice(0, 6)
     .map(([w]) => w.charAt(0).toUpperCase() + w.slice(1));
 
+  const bodyParagraphs = paragraphs.length ? paragraphs : [safeText];
   const contentHtmlFr = `
-    <h2>1. Introduction & Contexte du Cours</h2>
-    <p>${paragraphs[0] || safeText || 'Introduction et exposé général du cours.'}</p>
-    <h2>2. Développements Principaux & Notions Clés</h2>
-    ${paragraphs.slice(1, 4).map(p => `<p>${p}</p>`).join('') || `<p>${safeText}</p>`}
-    <h2>3. Auteurs, Doctrines & Textes de Référence</h2>
-    <p>Ce cours pose les principes théoriques fondamentaux à maîtriser pour le cursus universitaire.</p>
-    <blockquote><strong>Synthèse d'étude :</strong> Assimiler rigoureusement les définitions, règles et articulations méthodologiques exposées.</blockquote>
-    <h2>4. Points Essentiels pour l'Examen</h2>
-    <ul>
-      ${(paragraphs.slice(0, 4).map((p, i) => `<li><strong>Point clé #${i + 1}</strong> : ${p.slice(0, 140)}...</li>`)).join('') || '<li><strong>Rigueur académique</strong> : Définir avec précision chaque concept.</li>'}
-    </ul>
+    <h2>Notes de cours structurées</h2>
+    ${bodyParagraphs.map((p) => `<p>${p}</p>`).join('')}
+    ${studyPoints.length ? `<h2>Points clés tirés du texte</h2><ul>${studyPoints.slice(0, 6).map((p) => `<li>${p}</li>`).join('')}</ul>` : ''}
   `.trim();
 
   const contentHtmlHt = createClientCreoleContent(safeText, cleanTitle);
@@ -830,7 +893,7 @@ Kou sa a te konsantre sou sijè "${cleanTitle}" la. An kreyòl senp : pwofesè a
     simple_explanation_ht: simpleExplanationHt,
     exam_qa: examQa,
     questions_for_professor: profQuestions,
-    takeaways: paragraphs.slice(0, 4).map(p => p.slice(0, 110)),
+    takeaways: studyPoints.slice(0, 6).map(p => p.slice(0, 320)),
     keywords: topKeywords.length ? topKeywords : ['Cours', 'Révision', 'Examen'],
     homework: [],
     suggested_course_id: null,

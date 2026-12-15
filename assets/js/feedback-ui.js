@@ -134,12 +134,12 @@ export function openFeedbackModal({ campaign, db = null, userId = null, preview 
     const btn = m.el.querySelector('#fb-submit-btn');
     setLoading(btn, true);
     try {
-      const { error } = await db.from('pran_not_feedback').insert({
+      const { error } = await db.from('pran_not_student_feedback').insert({
         campaign_id: campaign.id,
-        kind: 'review',
+        user_id: userId,
         rating: selectedRating,
-        category: selectedCategory === 'bug' ? 'bug' : 'general',
-        message: comment || `Nòt etwal: ${selectedRating}/5.`,
+        category: selectedCategory,
+        comment,
       });
       if (error && error.code !== '23505') throw error;
       submitted = true;
