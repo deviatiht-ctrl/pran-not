@@ -137,3 +137,43 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Avis & Messages Admin */
+.rating-dist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rating-bar-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.rating-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+}
+.rating-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B, var(--c-accent));
+  transition: width 0.4s ease;
+}
+.fb-campaign-card.is-live {
+  border-color: var(--c-success-border);
+  background: linear-gradient(135deg, var(--c-success-soft), var(--c-card));
+}
+.live-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c-success);
+  display: inline-block;
+  box-shadow: 0 0 0 3px var(--c-success-soft);
+}

@@ -23,6 +23,14 @@
   <link rel="stylesheet" href="../assets/css/components.css?v=20261214">
   <style>
     .ql-container.ql-snow { min-height: 220px; }
+    .capture-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; list-style:none; padding:0; margin:0 0 18px; }
+    .capture-steps li { display:flex; align-items:center; gap:10px; min-width:0; padding:12px; border:1px solid var(--c-border); border-radius:var(--r-lg); background:var(--c-card); }
+    .capture-steps li > span { display:grid; place-items:center; width:30px; height:30px; flex:0 0 30px; border-radius:50%; color:var(--c-on-accent); background:var(--c-accent); font-weight:800; }
+    .capture-steps strong,.capture-steps small { display:block; }
+    .capture-steps small { color:var(--c-text-muted); font-size:var(--fs-xs); }
+    .live-note-tools { padding:14px; border:1px solid var(--c-border); border-radius:var(--r-lg); background:var(--c-surface); }
+    .live-keyword-input { width:auto; min-width:180px; flex:1; }
+    @media (max-width:600px) { .capture-steps { grid-template-columns:1fr; gap:8px; } .capture-steps li { padding:8px 10px; } .page-head-actions { flex-wrap:wrap; } .page-head-actions .btn { flex:1 1 auto; } }
   </style>
 </head>
 <body>
@@ -49,6 +57,12 @@
         </a>
       </div>
     </div>
+
+    <ol class="capture-steps" aria-label="Etap pou prepare nòt la">
+      <li><span>1</span><div><strong>Kaptire</strong><small>Foto, vwa oswa tèks</small></div></li>
+      <li><span>2</span><div><strong>Netwaye ak IA</strong><small>Korije epi òganize</small></div></li>
+      <li><span>3</span><div><strong>Sove</strong><small>Kenbe nòt la nan kont ou</small></div></li>
+    </ol>
 
     <!-- Banner Bwouyon retabli -->
     <div class="alert alert-warning mb-4 row-between" id="draft-alert-banner" hidden>
@@ -268,6 +282,24 @@
             </label>
           </div>
           <div id="audio-clips-box" class="stack-sm mt-4"></div>
+          <section class="live-note-tools mt-4" aria-label="Zouti pou pran nòt pandan kou a">
+            <h3 class="text-sm mb-2">Zouti kou an dirèk</h3>
+            <div class="row-wrap">
+              <button type="button" class="btn btn-sm btn-secondary" id="note-add-timestamp">+ Mak lè</button>
+              <input class="input live-keyword-input" id="note-hot-keyword" type="text" placeholder="Mo kle / pwen enpòtan">
+              <button type="button" class="btn btn-sm btn-secondary" id="note-add-keyword">Ajoute mo kle</button>
+            </div>
+            <div class="field mt-3">
+              <label class="text-xs" for="note-thought-space">Espas panse / kesyon</label>
+              <textarea class="textarea" id="note-thought-space" rows="2" placeholder="Ekri kestyon oswa lide pou verifye pita"></textarea>
+              <button type="button" class="btn btn-sm btn-ghost mt-2" id="note-save-thought">Mete nan nòt la</button>
+            </div>
+            <div class="field mt-3">
+              <label class="text-xs" for="note-live-assignment">Devwa pwofesè a bay</label>
+              <textarea class="textarea" id="note-live-assignment" rows="2" placeholder="Ekri devwa a pandan pwofesè a ap pale"></textarea>
+              <button type="button" class="btn btn-sm btn-ghost mt-2" id="note-save-assignment">Mete devwa a nan nòt la</button>
+            </div>
+          </section>
         </section>
 
         <!-- Panneau e) Import PDF / image -->
@@ -430,6 +462,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-  <script type="module" src="../assets/js/pages/note-capture.js?v=20261214"></script>
+  <script type="module" src="../assets/js/pages/note-capture.js?v=20261215a"></script>
 </body>
 </html>

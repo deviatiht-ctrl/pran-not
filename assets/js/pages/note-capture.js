@@ -3031,6 +3031,34 @@ function initQuickAiModule() {
   document.getElementById('note-unit')?.addEventListener('change', autoSaveHandler);
   document.getElementById('note-lang')?.addEventListener('change', autoSaveHandler);
 
+  const appendLiveNoteSection = (heading, value) => {
+    const area = document.getElementById('raw-text');
+    const text = String(value || '').trim();
+    if (!area || !text) return;
+    area.value = `${area.value.trim()}${area.value.trim() ? '\n\n' : ''}[${heading}] ${text}`;
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  document.getElementById('note-add-timestamp')?.addEventListener('click', () => {
+    const sec = Math.max(0, Math.floor(totalSeconds));
+    const stamp = `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    appendLiveNoteSection('Mak lè', stamp);
+  });
+  document.getElementById('note-add-keyword')?.addEventListener('click', () => {
+    const input = document.getElementById('note-hot-keyword');
+    appendLiveNoteSection('Mo kle / pwen enpòtan', input?.value);
+    if (input) input.value = '';
+  });
+  document.getElementById('note-save-thought')?.addEventListener('click', () => {
+    const input = document.getElementById('note-thought-space');
+    appendLiveNoteSection('Panse / kesyon pou verifye', input?.value);
+    if (input) input.value = '';
+  });
+  document.getElementById('note-save-assignment')?.addEventListener('click', () => {
+    const input = document.getElementById('note-live-assignment');
+    appendLiveNoteSection('Devwa pwofesè a bay', input?.value);
+    if (input) input.value = '';
+  });
+
   // Sou mobil oswa òdinatè si etidyan an soti sou paj la oswa minimize navigatè a
   const handlePageExit = () => {
     if (mediaRecorder && mediaRecorder.state === 'recording') {

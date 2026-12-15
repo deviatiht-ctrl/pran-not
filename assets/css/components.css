@@ -934,6 +934,22 @@ html[data-theme-mode="dark"] .toast {
 }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 
+/* Avis en popup et mises à jour */
+.fb-popup-hero { display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--sp-2); padding:var(--sp-4); border-radius:var(--r-lg); background:linear-gradient(135deg,var(--c-accent-soft),var(--c-surface)); border:1px solid var(--c-accent-border); margin-bottom:var(--sp-4); }
+.fb-popup-icon { width:48px; height:48px; border-radius:50%; background:var(--c-accent); color:var(--c-on-accent); display:grid; place-items:center; box-shadow:var(--sh-sm); }
+.fb-popup-icon svg { width:24px; height:24px; }
+.star-rating-row { display:flex; align-items:center; justify-content:center; gap:8px; margin:var(--sp-3) 0 var(--sp-1); }
+.star-btn { background:transparent; border:0; padding:6px; cursor:pointer; color:var(--c-border-strong); border-radius:var(--r-md); display:inline-flex; align-items:center; justify-content:center; }
+.star-btn svg { width:34px; height:34px; }
+.star-btn.is-active,.star-btn.is-active svg { color:#F59E0B; fill:#F59E0B; }
+.star-btn:focus-visible,.star-btn:hover { transform:scale(1.1); background:var(--c-accent-soft); }
+.star-rating-caption { text-align:center; font-size:var(--fs-sm); font-weight:700; min-height:22px; margin-bottom:var(--sp-3); }
+.fb-cat-chips { display:flex; flex-wrap:wrap; gap:var(--sp-2); justify-content:center; margin-bottom:var(--sp-4); }
+.fb-chip { padding:6px 12px; border-radius:var(--r-pill); border:1px solid var(--c-border); background:var(--c-card); font-size:var(--fs-xs); font-weight:600; cursor:pointer; }
+.fb-chip.is-selected { border-color:var(--c-accent); background:var(--c-accent-soft); color:var(--c-accent-text); }
+.update-popup-hero { display:flex; align-items:center; gap:var(--sp-3); padding:var(--sp-4); border-radius:var(--r-lg); margin-bottom:var(--sp-4); border:1px solid var(--c-border); background:var(--c-surface); }
+.update-popup-hero.is-success { background:var(--c-success-soft); border-color:var(--c-success-border); }
+
 /* ------------------------------------------------------------------
    Avis & doléances : étoiles, cartes d'avis, répartition
    ------------------------------------------------------------------ */

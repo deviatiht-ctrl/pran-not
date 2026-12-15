@@ -237,6 +237,7 @@ async function runGeminiAudio(params: {
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens: 4096,
+        audioTranscriptionConfig: { mode: 'VERBATIM' },
       },
     }),
   });
@@ -323,7 +324,11 @@ Deno.serve(async (req) => {
     const geminiCfg = provRows?.find((p) => p.id === 'gemini');
     const groqModelPrimary = groqCfg?.model_audio || 'whisper-large-v3';
     const rawGem = geminiCfg?.model_audio || '';
-    const geminiModelPrimary = (!rawGem || /3\.5|flash-lite/i.test(rawGem)) ? 'gemini-2.5-flash' : rawGem;
+    // Use Google's dedicated speech-to-text model. The old 2.5 Flash fallback
+    // caused 404s on keys/projects where that model was no longer available.
+    const geminiModelPrimary = (!rawGem || /2\.5|flash-lite|3\.5|transcribe/i.test(rawGem))
+      ? 'gemini-3.5-transcribe'
+      : rawGem;
 
     const whisperPrompt = [
       'Kou inivèsitè an Ayiti. Kreyòl ayisyen ak Fransè.',
@@ -351,7 +356,7 @@ Deno.serve(async (req) => {
 
     if (mode === 'detailed' && canUseGemini) {
       geminiDirectTried = true;
-      const gemModels = Array.from(new Set(['gemini-2.5-flash', geminiModelPrimary]));
+      const gemModels = Array.from(new Set([geminiModelPrimary]));
       for (const gm of gemModels) {
         const started = Date.now();
         try {
@@ -460,7 +465,7 @@ Deno.serve(async (req) => {
       && (groqFailed || !groqText || groqText.trim().length < 8 || isSuspiciouslyShort);
 
     if (shouldCallGeminiFallback) {
-      const gemModels = Array.from(new Set([geminiModelPrimary, 'gemini-2.5-flash']));
+      const gemModels = Array.from(new Set([geminiModelPrimary]));
       for (const gm of gemModels) {
         const started = Date.now();
         try {

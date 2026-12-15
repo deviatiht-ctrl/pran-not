@@ -14,6 +14,7 @@ import { initOffline, cacheGet, getQueueItems } from './offline.js';
 import { initPwaInstall } from './pwa.js';
 import { startNotificationMonitor, openNotificationsModal } from './notifications.js';
 import { initSiteAnalytics } from './analytics.js';
+import { openFeedbackModal, openUpdatePopupModal } from './feedback-ui.js';
 
 let currentContext = {
   contextType: 'general',
@@ -286,6 +287,7 @@ export async function initAppChrome({
 
   // Charger les annonces actives (silencieux)
   loadAnnouncements();
+  loadFeedbackRequest(user?.id);
 
   // Moniteur de notifications hors-ligne & en ligne (cours, son, WhatsApp, devoirs)
   startNotificationMonitor({ profile, user }).catch(() => {});
@@ -486,12 +488,17 @@ async function loadAnnouncements() {
   try {
     const { data } = await window.db
       .from('pran_not_announcements')
-      .select('id, title, body, level')
+      .select('id, title, body, level, display_mode')
       .eq('active', true)
       .order('created_at', { ascending: false })
       .limit(1);
     const ann = data?.[0];
     if (!ann || sessionStorage.getItem(`ann_dismissed_${ann.id}`)) return;
+    if (ann.display_mode === 'modal') {
+      if (localStorage.getItem(`prannot.ann_seen_${ann.id}`)) return;
+      openUpdatePopupModal(ann);
+      return;
+    }
     const cls = ann.level === 'warning' ? 'alert-warning' : ann.level === 'success' ? 'alert-success' : 'alert-info';
     const bar = document.createElement('div');
     bar.className = `alert ${cls} announcement-bar`;
@@ -505,6 +512,25 @@ async function loadAnnouncements() {
     main.prepend(bar);
     icons(bar);
   } catch { /* silencieux */ }
+}
+
+/** Show the active feedback campaign to users who have never submitted feedback. */
+async function loadFeedbackRequest(userId) {
+  if (!userId || !window.db || !navigator.onLine) return;
+  try {
+    const { data: campaign } = await window.db.from('pran_not_feedback_campaigns')
+      .select('id,title,prompt_text,allow_comment').eq('active', true).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (!campaign) return;
+    if (sessionStorage.getItem(`prannot.fb_later_${campaign.id}`)) return;
+    const { data: existing, error: existingError } = await window.db.from('pran_not_feedback').select('id').eq('user_id', userId).limit(1);
+    if (existingError && !['42P01', 'PGRST205', 'PGRST202'].includes(existingError.code)) throw existingError;
+    const { data: legacyExisting, error: legacyError } = await window.db.from('pran_not_student_feedback').select('id').eq('user_id', userId).limit(1);
+    if (legacyError && !['42P01', 'PGRST205', 'PGRST202'].includes(legacyError.code)) throw legacyError;
+    if (existing?.length || legacyExisting?.length || localStorage.getItem('prannot.fb_done_any')) return;
+    openFeedbackModal({ campaign, db: window.db, userId, onSubmitted: () => {
+      try { localStorage.setItem('prannot.fb_done_any', '1'); } catch { /* ignore */ }
+    } });
+  } catch { /* Feedback is optional and must not interrupt app navigation. */ }
 }
 
 /* =====================================================================

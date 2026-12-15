@@ -24,6 +24,7 @@ export async function initAdminPage(activeKey) {
       { key: 'overview', href: 'pages/admin/dashboard.html', ic: 'layout-dashboard', label: t('admin.nav_overview') },
       { key: 'users', href: 'pages/admin/users.html', ic: 'users', label: t('admin.nav_users') },
       { key: 'content', href: 'pages/admin/content.html', ic: 'flag', label: t('admin.nav_content') },
+      { key: 'feedback', href: 'pages/admin/feedback.html', ic: 'star', label: t('admin.nav_feedback') },
       { key: 'ai', href: 'pages/admin/ai-usage.html', ic: 'cpu', label: t('admin.nav_ai') },
       { key: 'whatsapp', href: 'pages/admin/whatsapp.html', ic: 'message-square', label: t('admin.nav_whatsapp') },
       { key: 'feedback', href: 'pages/admin/feedback.html', ic: 'message-square-heart', label: t('admin.nav_feedback') },
