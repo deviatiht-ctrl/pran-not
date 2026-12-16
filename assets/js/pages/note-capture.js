@@ -1401,7 +1401,7 @@ async function startRecording() {
 
   const liveBox = document.getElementById('live-speech-box');
   if (liveBox) liveBox.hidden = true;
-  startLiveSpeechPreview(document.getElementById('note-lang')?.value || 'mix');
+  startLiveSpeechPreview(document.getElementById('audio-transcription-language')?.value || 'mix');
 
   document.getElementById('rec-dot').hidden = false;
   document.getElementById('rec-start-btn').hidden = true;
@@ -1445,7 +1445,7 @@ function togglePauseRecording() {
     } else {
       isRecordingPaused = false;
       if (audioCtx?.state === 'suspended') audioCtx.resume().catch(() => {});
-      startLiveSpeechPreview(document.getElementById('note-lang')?.value || 'ht');
+      startLiveSpeechPreview(document.getElementById('audio-transcription-language')?.value || 'mix');
       document.getElementById('rec-dot').hidden = false;
       btn.innerHTML = `${icon('pause')}<span>${esc(t('capture.rec_pause'))}</span>`;
     }
@@ -1462,7 +1462,7 @@ function togglePauseRecording() {
   } else if (mediaRecorder.state === 'paused') {
     isRecordingPaused = false;
     mediaRecorder.resume();
-    startLiveSpeechPreview(document.getElementById('note-lang')?.value || 'ht');
+    startLiveSpeechPreview(document.getElementById('audio-transcription-language')?.value || 'mix');
     document.getElementById('rec-dot').hidden = false;
     btn.innerHTML = `${icon('pause')}<span>${esc(t('capture.rec_pause'))}</span>`;
   }
@@ -1663,7 +1663,7 @@ async function transcribeClip(clip, isRetry = false) {
     let res = await transcribeAudio({
       audioBase64: b64,
       mimeType: clip.mime || 'audio/webm',
-      language: document.getElementById('note-lang').value,
+      language: document.getElementById('audio-transcription-language')?.value || 'mix',
       chunkIndex: Math.max(0, idx),
       mode: transcribePrecision,
       courseName,
@@ -1676,7 +1676,7 @@ async function transcribeClip(clip, isRetry = false) {
       res = await transcribeAudio({
         audioBase64: b64,
         mimeType: clip.mime || 'audio/webm',
-        language: document.getElementById('note-lang').value,
+        language: document.getElementById('audio-transcription-language')?.value || 'mix',
         chunkIndex: Math.max(0, idx),
         mode: 'detailed',
         courseName,
@@ -2114,6 +2114,11 @@ async function saveNote() {
   const courseId = document.getElementById('note-course').value || null;
   const unitId = document.getElementById('note-unit').value || null;
   const lang = document.getElementById('note-lang').value;
+  const audioLanguage = document.getElementById('audio-transcription-language')?.value || 'mix';
+  const hasAudioInput = audioChunksBlobs.length > 0 || importedFiles.some((item) => item.kind === 'audio');
+  const structuredForStorage = structuredData
+    ? { ...structuredData, ...(hasAudioInput ? { audio_transcription_language: audioLanguage } : {}) }
+    : (hasAudioInput ? { audio_transcription_language: audioLanguage } : null);
 
   if (!finalText && !photoBlobs.length && !audioChunksBlobs.length && !importedFiles.length) {
     toast(t('errors.required'), 'warning');
@@ -2133,7 +2138,7 @@ async function saveNote() {
       content_html: finalHtml,
       content_text: finalText,
       raw_text: rawText || null,
-      structured: structuredData || editingNoteOriginal?.structured || null,
+      structured: structuredForStorage || editingNoteOriginal?.structured || null,
       summary: structuredData?.summary || finalText.slice(0, 260),
       ai_course_suggestion: !courseId ? suggestedCourseId : null,
       language: lang,
@@ -2275,6 +2280,7 @@ async function saveNote() {
       content_text: finalText,
       raw_text: rawText || null,
       language: lang,
+      structured: structuredForStorage,
       capture_mode: currentMode,
       process_ai: !structuredData && (files.length > 0 || Boolean(rawText)),
       files,
@@ -2308,7 +2314,7 @@ async function saveNote() {
       content_html: finalHtml,
       content_text: finalText,
       raw_text: rawText || null,
-      structured: structuredData || null,
+      structured: structuredForStorage,
       summary: structuredData?.summary || finalText.slice(0, 260),
       ai_course_suggestion: !courseId ? suggestedCourseId : null,
       language: lang,

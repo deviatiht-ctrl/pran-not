@@ -336,7 +336,7 @@ async function syncNoteItem(db, userId, payload) {
           const b64 = await blobToB64(f.blob);
           const endpoint = f.kind === 'audio' ? 'transcribe' : 'ocr-board';
           const body = f.kind === 'audio'
-            ? { audioBase64: b64, mimeType: f.mime || 'audio/webm', language: noteRow.language, noteId: savedNote.id, mode: 'fast' }
+            ? { audioBase64: b64, mimeType: f.mime || 'audio/webm', language: noteRow.structured?.audio_transcription_language || 'mix', noteId: savedNote.id, mode: 'fast' }
             : { imagesBase64: [b64], language: noteRow.language, noteId: savedNote.id };
           const res = await fetch(`${FUNCTIONS_URL}/${endpoint}`, {
             method: 'POST',

@@ -402,6 +402,7 @@
     "underline_hint": "Conseil : Soulignez (U) ou marquez tout mot que vous ne comprenez pas — l'IA le définira et l'expliquera automatiquement lors de l'analyse.",
     "syllabus_unit_label": "Chapitre du syllabus / Unité",
     "note_lang_label": "Langue de la note",
+    "transcription_lang_label": "Langue de l'audio du cours",
     "lang_mix": "Créole + Français (mélange)",
     "lang_ht": "Créole haïtien",
     "lang_fr": "Français",

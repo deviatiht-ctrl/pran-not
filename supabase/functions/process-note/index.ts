@@ -88,6 +88,47 @@ function htmlBodyBlocks(html: string): string[] {
     .filter((text) => text.length >= 24);
 }
 
+function emptyHtmlSections(html: string, minBodyChars = 32): string[] {
+  const source = String(html || '');
+  const headings = Array.from(source.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi));
+  return headings.flatMap((heading, index) => {
+    const level = heading[1];
+    const start = (heading.index || 0) + heading[0].length;
+    const end = headings[index + 1]?.index ?? source.length;
+    const sectionHtml = source.slice(start, end);
+
+    // A parent h2 may organize h3 subsections without its own paragraph.
+    if (level === '2' && /<h3\b/i.test(sectionHtml)) return [];
+
+    const body = sectionHtml
+      .replace(/<br\s*\/?\s*>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (body.length >= minBodyChars) return [];
+
+    const title = heading[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return title ? [title] : [`section ${index + 1}`];
+  });
+}
+
+function hasCompleteStudyBody(html: string, sourceText: string): boolean {
+  const bodyLength = htmlBodyBlocks(html).join(' ').length;
+  const minBodyLength = Math.min(900, Math.max(120, Math.floor(sourceText.length * 0.18)));
+  return bodyLength >= minBodyLength && emptyHtmlSections(html).length === 0;
+}
+
+function buildFrenchRepairPrompt(sourceText: string, emptySections: string[]): string {
+  return `La version précédente était incomplète : ces sections avaient un titre mais aucune explication : ${emptySections.join(' ; ')}.
+Reprends le cours depuis la source et produis une nouvelle fiche HTML complète. Chaque titre de sous-section doit être suivi d'au moins un paragraphe ou point de liste qui explique une information réellement présente dans la source. Supprime les sections auxquelles la source ne donne aucune réponse. N'invente aucune précision juridique et ne transforme pas « ordonner l'ouverture » en un mécanisme plus précis si la source ne le dit pas. Signale brièvement les passages dont le sens reste incertain comme « passage à vérifier sur l'enregistrement ».
+Réponds uniquement avec le HTML propre (<h2>, <h3>, <p>, <ul>, <li>, <strong>, <em>, <blockquote>), sans balises vides ni texte autour.
+
+SOURCE DU COURS :
+${sourceText}`;
+}
+
 function sourcePoints(text: string): string[] {
   return String(text || '').replace(/\r/g, '')
     .split(/\n+|(?<=[.!?;])\s+/)
@@ -164,6 +205,7 @@ RÈGLES ABSOLUES :
 
 2. FIDÉLITÉ AU SENS DU PROFESSEUR :
    - Ne modifie JAMAIS le sens enseigné. Ne rajoute pas de notions que le professeur n'a pas abordées.
+   - Ne complète jamais une expression juridique imprécise avec une règle connue de mémoire. Par exemple, ne précise pas l'objet d'une « ouverture » si le professeur ne l'a pas nommé.
    - Conserve rigoureusement TOUS les noms propres (auteurs, philosophes, juristes, médecins, scientifiques, personnalités haïtiennes et internationales), TOUS les articles de loi, numéros de décrets, dates, formules, pourcentages et citations exactes.
    - Ne supprime JAMAIS un nom propre sous prétexte d'incertitude orthographique : restitue-le avec la forme académique la plus probable et intègre-le dans son contexte.
 
@@ -196,7 +238,7 @@ RÈGLES ABSOLUES :
 1. Restitue chaque notion, définition, distinction, exemple, chiffre et référence de l'extrait avec une explication complète, sans laisser de titre vide ni répéter la même idée.
 2. Couvre UNIQUEMENT le contenu de l'extrait ${index}/${total} : pas d'introduction générale du cours (sauf si elle est dans cet extrait), pas de conclusion globale, pas de section "Points essentiels pour l'examen" (elle sera produite à la fin par une autre étape).
 3. Utilise <h3> pour les thèmes de cet extrait, avec <p>, <ul>, <li>, <strong>, <blockquote>. PAS de <h2> ici : les grandes sections sont gérées au niveau du document complet — commence directement par les <h3>. Si l'extrait commence au milieu d'une phrase, commence simplement par restituer son contenu.
-4. Conserve les noms propres, articles, chiffres, formules et citations clairement présents. Restitue les explications créoles compréhensibles en français. Ne corrige pas une phrase incertaine en inventant un fait juridique. Élimine seulement le bruit réel et les répétitions. Sois concis sans omettre de point de cours compréhensible.
+4. Conserve les noms propres, articles, chiffres, formules et citations clairement présents. Restitue les explications créoles compréhensibles en français. Ne complète jamais une expression juridique imprécise avec une règle connue de mémoire : ne précise pas l'objet d'une « ouverture » si l'extrait ne le nomme pas. Ne corrige pas une phrase incertaine en inventant un fait juridique. Élimine seulement le bruit réel et les répétitions. Sois concis sans omettre de point de cours compréhensible.
 5. Réponds UNIQUEMENT avec le HTML, sans texte avant ni après, sans markdown.
 ${chunk.context ? `
 CONTEXTE des ~350 caractères précédents (pour comprendre la continuité — NE PAS le restituer, il est déjà couvert) :
@@ -253,6 +295,7 @@ RÈGLES :
 - "corrections" : erreurs probables de transcription corrigées (noms propres, termes techniques).
 - "homework" : devoirs ou travaux explicitement mentionnés par le professeur (liste vide si aucun).
 - "implied_points" : déductions implicites formulées sobrement.
+- Ne précise jamais une règle ou l'objet d'une expression juridique si les extraits ne le disent pas explicitement ; formule une réserve si le passage reste ambigu.
 - "takeaways" : 4 à 6 points concrets, avec une explication courte pour chaque point.
 - "keywords" : 4 à 6 mots-clés du cours.
 
@@ -382,6 +425,24 @@ Deno.serve(async (req) => {
       contentHtml = stripTrailingPartial(stripCodeFences(String((frOut.result as { text?: string })?.text || '')));
       frProvider = String(frOut.provider || '');
       frCached = Boolean(frOut.cached);
+      if (!hasCompleteStudyBody(contentHtml, rawText)) {
+        const missingSections = emptyHtmlSections(contentHtml);
+        const repairOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
+          ...baseParams,
+          language: 'fr',
+          task: 'process_note_html',
+          prompt: buildFrenchRepairPrompt(rawText, missingSections.length ? missingSections : ['Développement principal']),
+          expectJson: false,
+          maxTokens: Math.min(5200, Math.max(2000, Math.ceil(rawText.length / 2))),
+          cacheKeyPayload: { stage: 'fr-repair', rawText, missingSections, mode, language },
+        });
+        const repairedHtml = stripTrailingPartial(stripCodeFences(String((repairOut.result as { text?: string })?.text || '')));
+        if (hasCompleteStudyBody(repairedHtml, rawText)) {
+          contentHtml = repairedHtml;
+          frProvider = String(repairOut.provider || frProvider);
+          frCached = Boolean(repairOut.cached);
+        }
+      }
     } else {
       // Cours long : découpage en morceaux. Un seul appel de 16k tokens ne peut pas
       // restituer exhaustivement 60-90k caractères — la fin serait tronquée en silence.
@@ -397,17 +458,34 @@ Deno.serve(async (req) => {
           cacheKeyPayload: { stage: 'fr-chunk', idx: i, body: chunk.body, context: chunk.context, mode, language },
         });
         frProvider = frProvider || String(out.provider || '');
-        return stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
+        let partHtml = stripTrailingPartial(stripCodeFences(String((out.result as { text?: string })?.text || '')));
+        if (!hasCompleteStudyBody(partHtml, chunk.body)) {
+          const missingSections = emptyHtmlSections(partHtml);
+          const repairOut = await runAiTask(auth.admin, auth.user.id, auth.profile?.ai_daily_quota || 500, {
+            ...baseParams,
+            language: 'fr',
+            task: 'process_note_html',
+            prompt: buildFrenchRepairPrompt(`${chunk.context ? `Contexte précédent, ne pas répéter :\n${chunk.context}\n\n` : ''}Extrait à traiter :\n${chunk.body}`, missingSections.length ? missingSections : ['Développement principal']),
+            expectJson: false,
+            maxTokens: Math.min(5200, Math.max(2000, Math.ceil(chunk.body.length / 2))),
+            cacheKeyPayload: { stage: 'fr-chunk-repair', idx: i, body: chunk.body, missingSections, mode, language },
+          });
+          const repairedHtml = stripTrailingPartial(stripCodeFences(String((repairOut.result as { text?: string })?.text || '')));
+          if (hasCompleteStudyBody(repairedHtml, chunk.body)) {
+            partHtml = repairedHtml;
+            frProvider = String(repairOut.provider || frProvider);
+          }
+        }
+        return partHtml;
       });
-      if (parts.some((part) => htmlBodyBlocks(part).length === 0)) {
+      if (parts.some((part, i) => !hasCompleteStudyBody(part, chunks[i].body))) {
         throw new Error('incomplete_french_chunk');
       }
       const joined = parts.join('\n');
       contentHtml = joined ? `<h2>Déroulement détaillé du cours</h2>\n${joined}` : '';
     }
     const frenchBody = htmlBodyBlocks(contentHtml).join(' ');
-    const minimumBodyLength = Math.min(240, Math.max(60, Math.floor(rawText.length * 0.08)));
-    if (frenchBody.length < minimumBodyLength) {
+    if (frenchBody.length < Math.min(900, Math.max(120, Math.floor(rawText.length * 0.18))) || emptyHtmlSections(contentHtml).length > 0) {
       throw new Error('empty_french_content');
     }
 

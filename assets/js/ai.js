@@ -483,6 +483,17 @@ function extractStudyPoints(htmlOrText, rawFallback = '') {
   return unique;
 }
 
+function hasEmptyStudySections(html) {
+  const source = String(html || '');
+  const headings = [...source.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
+  return headings.some((heading, index) => {
+    const section = source.slice((heading.index || 0) + heading[0].length, headings[index + 1]?.index ?? source.length);
+    if (heading[1] === '2' && /<h3\b/i.test(section)) return false;
+    const text = section.replace(/<br\s*\/?\s*>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
+    return text.length < 32;
+  });
+}
+
 function sampleForMetadata(text, maxChars = 6500) {
   const source = String(text || '').trim();
   if (source.length <= maxChars) return source;
@@ -533,7 +544,10 @@ export async function processNote({ rawText, highlightedTerms = [], language, fa
         .filter((s) => s.length >= 20)
         .join(' ').length
       : 0;
-    const hasRichContentHtml = htmlPlainLen >= minHtmlChars && bodyPlainLen >= Math.min(240, Math.max(60, Math.floor(safeRaw.length * 0.08))) && !isClearlyHaitianCreole(candidate.content_html);
+    const hasRichContentHtml = htmlPlainLen >= minHtmlChars
+      && bodyPlainLen >= Math.min(900, Math.max(120, Math.floor(safeRaw.length * 0.18)))
+      && !hasEmptyStudySections(candidate.content_html)
+      && !isClearlyHaitianCreole(candidate.content_html);
     const hasExamQa = Array.isArray(candidate?.exam_qa) && candidate.exam_qa.length >= 2;
     const hasSimpleFr = Boolean(candidate?.simple_explanation_fr && String(candidate.simple_explanation_fr).trim().length >= 30);
 
@@ -707,9 +721,13 @@ ${sourceText}`;
     const rawParsedMeta = metaRes?.reply ? cleanAndParseJsonClient(metaRes.reply) : null;
     const parsedMeta = Array.isArray(rawParsedMeta) ? rawParsedMeta[0] : rawParsedMeta;
 
-    const finalContentHtml = cleanedHtml.length >= 100
+    const sourceFallback = createClientFallbackStructuredNote({ rawText: safeRaw, faculty, level, courses });
+    const finalContentHtml = cleanedHtml.length >= 100 && !hasEmptyStudySections(cleanedHtml)
       ? cleanedHtml
-      : (partialEdge?.content_html || '');
+      : (partialEdge?.content_html && !hasEmptyStudySections(partialEdge.content_html)
+        ? partialEdge.content_html
+        : sourceFallback.content_html);
+    const usedSourceFallback = finalContentHtml === sourceFallback.content_html;
 
     if (finalContentHtml || parsedMeta?.summary || parsedMeta?.title || partialEdge?.summary || partialEdge?.title) {
       const merged = {
@@ -763,7 +781,7 @@ ${sourceText}`;
       return {
         ok: true,
         ...merged,
-        isPartialFallback: !finalContentHtml,
+        isPartialFallback: !finalContentHtml || usedSourceFallback,
         provider: htmlRes?.provider || metaRes?.provider || partialEdge?.provider || 'gemini-fallback',
       };
     }
