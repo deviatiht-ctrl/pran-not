@@ -494,6 +494,21 @@ function hasEmptyStudySections(html) {
   });
 }
 
+function removeEmptyStudyHeadings(html) {
+  let result = String(html || '');
+  const headings = [...result.matchAll(/<h([23])\b[^>]*>[\s\S]*?<\/h\1>/gi)];
+  for (let index = headings.length - 1; index >= 0; index -= 1) {
+    const heading = headings[index];
+    const start = (heading.index || 0) + heading[0].length;
+    const end = headings[index + 1]?.index ?? result.length;
+    const section = result.slice(start, end);
+    if (heading[1] === '2' && /<h3\b/i.test(section)) continue;
+    const bodyText = section.replace(/<br\s*\/?\s*>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (bodyText.length < 32) result = `${result.slice(0, heading.index || 0)}${result.slice(start)}`;
+  }
+  return result;
+}
+
 function sampleForMetadata(text, maxChars = 6500) {
   const source = String(text || '').trim();
   if (source.length <= maxChars) return source;
@@ -704,6 +719,9 @@ ${sourceText}`;
         htmlRes = repairRes;
       }
     }
+    // Defans final: si modèl la kite yon sous-tit vid, retire l anvan n mete
+    // rezilta a nan editè a; tit vid pa dwe pase kòm yon pati nan fich la.
+    cleanedHtml = removeEmptyStudyHeadings(cleanedHtml);
 
     // Repli supplémentaire via ai-gateway (correct_text) si tutor a échoué ou tronqué le HTML
     if (needsHtml && cleanedHtml.replace(/<[^>]+>/g, ' ').trim().length < 400) {
