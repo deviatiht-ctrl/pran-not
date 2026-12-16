@@ -684,6 +684,27 @@ ${sourceText}`;
 
     let cleanedHtml = htmlRes?.reply ? cleanHtmlOutput(htmlRes.reply) : '';
 
+    // A resposta pode parecer longa por causa de títulos, mas continuar sem conteúdo
+    // nos subtítulos. Peça uma nova versão baseada na fonte antes de cair no modo de
+    // preservação literal do texto.
+    if (needsHtml && cleanedHtml.length >= 100 && hasEmptyStudySections(cleanedHtml)) {
+      const repairRes = await callTutorWithRetry({
+        message: `La fiche précédente contient des titres de section sans explication. Reprends intégralement la source ci-dessous et rends une fiche de cours réellement structurée. Chaque titre doit être suivi d'un paragraphe ou d'une liste contenant des faits expliqués tirés de la source. Supprime tout titre qui ne peut pas être rempli. Ne transforme pas une formulation juridique ambiguë en règle certaine, ne complète rien de mémoire, et conserve les réserves. N'inclus aucune section vide et ne répète pas la transcription entière. Réponds uniquement en HTML propre (<h2>, <h3>, <p>, <ul>, <li>, <strong>, <blockquote>).\n\nSOURCE :\n${safeRaw.slice(0, 30000)}`,
+        mode: 'standard',
+        scope: 'global',
+        contextType: 'general',
+        faculty: faculty || 'autre',
+        level: level || 'L1',
+        language: 'fr',
+        saveHistory: false,
+      }, 2500);
+      const repairedHtml = repairRes?.reply ? cleanHtmlOutput(repairRes.reply) : '';
+      if (repairedHtml.length >= 100 && !hasEmptyStudySections(repairedHtml)) {
+        cleanedHtml = repairedHtml;
+        htmlRes = repairRes;
+      }
+    }
+
     // Repli supplémentaire via ai-gateway (correct_text) si tutor a échoué ou tronqué le HTML
     if (needsHtml && cleanedHtml.replace(/<[^>]+>/g, ' ').trim().length < 400) {
       await waitMs(3500);
