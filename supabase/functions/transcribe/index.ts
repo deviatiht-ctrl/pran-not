@@ -1,7 +1,7 @@
 // Edge Function : transcribe
 // Transcription haute fidélité pour salles de cours (Kreyòl ayisyen + Français) :
-// 1. Groq Whisper (whisper-large-v3 avec filtrage anti-hallucinations & contexte du cours)
-// 2. Raffinement ou repli multimodal natif via Gemini Audio (gemini-3.5-flash-lite / fallback)
+// 1. Gemini multimodal pour le français et les enregistrements mêlés
+// 2. Whisper large-v3 avec langue haïtienne explicitement choisie pour le Kreyòl
 import { handleOptions, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { authenticateUser } from '../_shared/supabase.ts';
 import { QuotaExceededError, stripEmojis } from '../_shared/ai.ts';
@@ -149,10 +149,11 @@ async function runGroqWhisper(params: {
   form.append('temperature', '0');
   form.append('response_format', 'verbose_json');
   form.append('prompt', params.prompt.slice(0, 700));
-  // Ne forcer 'fr' que si l'utilisateur a explicitement choisi le français ;
-  // en 'ht' ou 'mix', laisser Whisper auto-détecter pour ne pas tronquer le code-switching français/créole.
-  if (params.language === 'fr') {
-    form.append('language', 'fr');
+  // Whisper connaît le code `ht` : le forcer pour une note créole évite qu'il
+  // ne transcrive phonétiquement le Kreyòl comme du français. En mode mixte,
+  // laisser la détection automatique préserver le code-switching.
+  if (params.language === 'fr' || params.language === 'ht') {
+    form.append('language', params.language);
   }
 
   const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
@@ -202,10 +203,10 @@ async function runGeminiAudio(params: {
   const systemInstruction = [
     'Tu es un transcripteur universitaire haïtien spécialisé dans la prise de notes en amphithéâtre.',
     'Le professeur parle en Kreyòl ayisyen, en Français ou dans un mélange naturel des deux.',
-    'KREYÒL AYISYEN + FRANSÈ : PIGA OU TRADUI KREYÒL LA AN FRANSÈ ! Lè pwofesè a pale Kreyòl ayisyen (egzanp : "gade byen", "paske", "sa vle di", "men kijan", "nan peyi a"), ekri l an Kreyòl ayisyen egzak (òtograf ofisyèl). Lè l pale Fransè, ekri l an Fransè. Pa janm transfòme pawòl Kreyòl an Fransè.',
+    'KREYÒL AYISYEN + FRANSÈ : PA TRADUI PAWÒL YO. Lè pwofesè a pale Kreyòl, ekri pawòl li an Kreyòl ayisyen ak òtograf ofisyèl. Lè li pale Fransè, ekri l an Fransè. Kenbe chanjman lang yo menm jan ak nan odyo a; pa tradui Kreyòl an Fransè ni Fransè an Kreyòl.',
     'PRIORITÉ ABSOLUE : ISOLE LA VOIX DU PROFESSEUR. Ignore les chuchotements, rires, froissements de papier et bavardages parasites des étudiants en arrière-plan. Si un étudiant pose une question audible au professeur, indique sobrement "[Kesyon] ..." puis transcris la réponse du professeur.',
     langGuide,
-    'RÈGLE STRICTE DE FIDÉLITÉ : transcris fidèlement ce qui est prononcé dans l’audio sans déformer les propos.',
+    'RÈGLE STRICTE DE FIDÉLITÉ : transcris fidèlement ce qui est réellement prononcé. N’invente pas les mots manquants et ne remplace pas une phrase difficile à entendre par une phrase probable. Marque les passages impossibles à comprendre par [pa klè] ou [inaudible].',
     'CONSERVATION DES NOMS PROPRES ET PERSONNES : Conserve scrupuleusement tous les noms propres (professeurs, auteurs, médecins, juristes, personnalités haïtiennes ou étrangères citées par le professeur). Ne les supprime JAMAIS sous prétexte d’incompréhension phonétique.',
     silenceRule,
     'Structure légèrement avec des retours à la ligne ou puces sobres si le professeur énumère des points, définitions ou formules.',
@@ -235,9 +236,8 @@ async function runGeminiAudio(params: {
         ],
       }],
       generationConfig: {
-        temperature: 0.1,
+        temperature: 0,
         maxOutputTokens: 4096,
-        audioTranscriptionConfig: { mode: 'VERBATIM' },
       },
     }),
   });
@@ -322,16 +322,20 @@ Deno.serve(async (req) => {
 
     const groqCfg = provRows?.find((p) => p.id === 'groq');
     const geminiCfg = provRows?.find((p) => p.id === 'gemini');
-    const groqModelPrimary = groqCfg?.model_audio || 'whisper-large-v3';
+    const groqModelPrimary = language === 'ht' || language === 'mix'
+      ? 'whisper-large-v3'
+      : (groqCfg?.model_audio || 'whisper-large-v3');
     const rawGem = geminiCfg?.model_audio || '';
     // Use Google's dedicated speech-to-text model. The old 2.5 Flash fallback
     // caused 404s on keys/projects where that model was no longer available.
+    // This function sends inline audio to generateContent. Dedicated Gemini
+    // Transcribe models require the separate Interactions/Files API.
     const geminiModelPrimary = (!rawGem || /2\.5|flash-lite|3\.5|transcribe/i.test(rawGem))
-      ? 'gemini-3.5-transcribe'
+      ? 'gemini-3.5-flash-lite'
       : rawGem;
 
     const whisperPrompt = [
-      'Kou inivèsitè an Ayiti. Kreyòl ayisyen ak Fransè.',
+      'Kou inivèsitè an Ayiti. Kreyòl ayisyen ak Fransè. Preserve Kreyòl words; do not translate them.',
       'Konsantre sou vwa pwofesè a ak tout non moun li site, fòmil ak nosyon.',
       courseName ? `Matyè : ${courseName}.` : '',
       faculty ? `Fakilte : ${faculty}.` : '',
@@ -354,7 +358,7 @@ Deno.serve(async (req) => {
       && geminiCfg?.status !== 'disabled'
       && bytes.byteLength <= MAX_GEMINI_AUDIO_BYTES;
 
-    if (mode === 'detailed' && canUseGemini) {
+    if (mode === 'detailed' && canUseGemini && language !== 'ht') {
       geminiDirectTried = true;
       const gemModels = Array.from(new Set([geminiModelPrimary]));
       for (const gm of gemModels) {

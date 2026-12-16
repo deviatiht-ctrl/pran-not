@@ -169,6 +169,8 @@ RÈGLES ABSOLUES :
 
 3. TRAITEMENT DU CRÉOLE ET DU CODE-SWITCHING :
    - Comprends parfaitement le créole haïtien parlé. Toute explication donnée en créole par le professeur doit être intégralement restituée en français académique — JAMAIS traitée comme du bruit.
+   - La transcription peut contenir des mots mal reconnus, surtout dans les passages créoles. Reconstitue uniquement ce que le contexte permet d'affirmer. Si une phrase reste incompréhensible, indique brièvement « passage à vérifier sur l'enregistrement » et ne la transforme pas en notion de droit.
+   - Distingue les explications du professeur, les questions des étudiants et le bruit de transcription. Ne présente pas une question ou une répétition comme une règle enseignée.
    - Élimine uniquement le vrai bruit : tests de micro, bavardages hors-sujet sans lien avec le cours, répétitions de transcription ("euh", phrases dupliquées par la reconnaissance vocale).
 
 4. STRUCTURE HTML OBLIGATOIRE (uniquement <h2>, <h3>, <p>, <ul>, <li>, <ol>, <strong>, <em>, <blockquote> — aucune autre balise, aucun texte avant ou après le HTML) :
@@ -194,7 +196,7 @@ RÈGLES ABSOLUES :
 1. Restitue chaque notion, définition, distinction, exemple, chiffre et référence de l'extrait avec une explication complète, sans laisser de titre vide ni répéter la même idée.
 2. Couvre UNIQUEMENT le contenu de l'extrait ${index}/${total} : pas d'introduction générale du cours (sauf si elle est dans cet extrait), pas de conclusion globale, pas de section "Points essentiels pour l'examen" (elle sera produite à la fin par une autre étape).
 3. Utilise <h3> pour les thèmes de cet extrait, avec <p>, <ul>, <li>, <strong>, <blockquote>. PAS de <h2> ici : les grandes sections sont gérées au niveau du document complet — commence directement par les <h3>. Si l'extrait commence au milieu d'une phrase, commence simplement par restituer son contenu.
-4. Conserve les noms propres, articles, chiffres, formules et citations. Restitue les explications en créole en français. Élimine seulement le bruit réel et les répétitions. Sois concis sans omettre de point de cours.
+4. Conserve les noms propres, articles, chiffres, formules et citations clairement présents. Restitue les explications créoles compréhensibles en français. Ne corrige pas une phrase incertaine en inventant un fait juridique. Élimine seulement le bruit réel et les répétitions. Sois concis sans omettre de point de cours compréhensible.
 5. Réponds UNIQUEMENT avec le HTML, sans texte avant ni après, sans markdown.
 ${chunk.context ? `
 CONTEXTE des ~350 caractères précédents (pour comprendre la continuité — NE PAS le restituer, il est déjà couvert) :
@@ -207,12 +209,12 @@ ${chunk.body}`;
 function buildCreolePrompt(frenchHtml: string): string {
   return `Ou se tradiktè pedagogik elit Pran Nòt, ki ekri yon vrè kreyòl ayisyen natif natal, limpid e natirèl (otograf ofisyèl).
 
-MISSION : Tradui e adapte fichen kou fransè anba a AN KREYÒL AYISYEN KONPLÈ, san ou pa janm rezime, san ou pa janm sote okenn pati.
+MISION : Eksplike tout fich kou fransè anba a an Kreyòl ayisyen natirèl pou yon etidyan ka konprann kou a. Kenbe menm pwen yo, menm lòd la ak menm enfòmasyon yo, san ou pa ajoute sa sous la pa di.
 
 RÈG ABSOLI :
-1. KONSEVATIVITYE TOTAL : chak seksyon, chak tit, chak paragraf, chak lis, chak non moun, chak atik lwa, chak chif, chak egzanp nan tèks fransè a DWE parèt nan vèsyon kreyòl la, ak menm nivo detay. Vèsyon kreyòl la dwe kontni MENM KANTITE ENFOMASYON ak vèsyon fransè a — pa pi kout.
-2. 100% KREYÒL : pa kite okenn fraz fransè. Sèlman pwòp non moun, fòmil syantifik ak sitasyon legal ki rete menm jan an.
-3. Kreyòl la dwe natirèl, kou l ap pale nan inivèsite ayisyen — pa yon tradiksyon mo pou mo ki sonnen enbesil.
+1. Kenbe chak konsèp, definisyon, egzanp, atik, chif ak non ki nan fich la. Pa repete menm pwen an pou fè tèks la parèt pi long.
+2. Ekri an Kreyòl ayisyen natirèl ak òtograf ofisyèl. Pa tradui mo pou mo. Eksplike tèm teknik yo nan fraz Kreyòl ki klè; kite non pwòp, sitasyon, non lwa ak tèm legal ki dwe rete an franse yo egzakteman jan yo ye.
+3. Pa envante ni ranpli yon pasaj ki pa klè. Si fich fransè a make yon pasaj pou verifye, konsève siy avètisman an nan Kreyòl.
 4. Konsève EGZATEMAN menm estrikti HTML la (<h2>, <h3>, <p>, <ul>, <li>, <ol>, <strong>, <em>, <blockquote>), menm lòd seksyon yo.
 5. Reponn SÈLMAN ak HTML la, san okenn tèks anvan ni apre.
 
@@ -223,14 +225,15 @@ ${frenchHtml}`;
 function buildCreoleChunkPrompt(htmlChunk: string, index: number, total: number): string {
   return `Ou se tradiktè pedagogik elit Pran Nòt, ki ekri yon vrè kreyòl ayisyen natif natal (otograf ofisyèl).
 
-MISSION : Tradui AN KREYÒL AYISYEN KONPLÈ ekstre HTML ${index}/${total} anba a, san rezime, san sote anyen.
+MISION : Eksplike an Kreyòl ayisyen natirèl tout pwen ki nan ekstre HTML ${index}/${total} anba a, san ajoute enfòmasyon.
 
 RÈG ABSOLI :
-1. Chak tit, paragraf, lis, non moun, atik lwa, chif ak egzanp DWE parèt nan vèsyon kreyòl la ak menm nivo detay — pa pi kout.
-2. 100% KREYÒL : pa kite okenn fraz fransè. Sèlman pwòp non moun, fòmil syantifik ak sitasyon legal ki rete menm jan an.
-3. Konsève EGZATEMAN menm baliz HTML yo (<h3>, <p>, <ul>, <li>, <ol>, <strong>, <em>, <blockquote>) nan menm lòd.
-4. Si ekstre a kòmanse oswa fini nan mitan yon fraz, tradui sa ki la a san ou pa ajoute anyen.
-5. Reponn SÈLMAN ak HTML la, san tèks anvan ni apre, san okenn makdoun.
+1. Kenbe chak konsèp, definisyon, egzanp, atik, chif ak non ki nan ekstre a. Pa repete lide pou fè tèks la pi long.
+2. Ekri an Kreyòl ayisyen natirèl ak òtograf ofisyèl, pa tradui mo pou mo. Eksplike tèm teknik yo an Kreyòl; konsève non pwòp ak sitasyon legal yo jan yo ye.
+3. Pa envante ni ranpli yon pasaj ki pa klè.
+4. Konsève EGZATEMAN menm baliz HTML yo (<h3>, <p>, <ul>, <li>, <ol>, <strong>, <em>, <blockquote>) nan menm lòd.
+5. Si ekstre a kòmanse oswa fini nan mitan yon fraz, tradui sa ki la a san ou pa ajoute anyen.
+6. Reponn SÈLMAN ak HTML la, san tèks anvan ni apre, san okenn makdoun.
 
 EKSTRE ${index}/${total} POU TRADUI :
 ${htmlChunk}`;

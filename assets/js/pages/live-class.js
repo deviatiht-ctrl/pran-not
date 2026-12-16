@@ -617,7 +617,19 @@ function startLiveMeter() {
 
 function startSpeechPreview() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return;
+  const language = document.getElementById('live-transcription-language')?.value || 'mix';
+  liveSpeechBuffer = '';
+  const box = document.getElementById('live-speech-box');
+  const preview = document.getElementById('live-speech-preview');
+  if (box) box.hidden = false;
+  if (preview && language !== 'fr') {
+    preview.textContent = getLang() === 'fr'
+      ? 'La transcription fidèle du créole et du français apparaîtra après chaque segment audio.'
+      : 'Transkripsyon fidèl Kreyòl ak Fransè a ap parèt apre chak segman odyo.';
+  }
+  // La reconnaissance navigateur ci-dessous est uniquement réglée en français.
+  // Elle déforme le Kreyòl : ne pas en faire le brouillon d’un cours mixte/HT.
+  if (!SR || language !== 'fr') return;
   try {
     speechRec = new SR();
     speechRec.continuous = true;
@@ -705,7 +717,7 @@ async function transcribeChunkItem(chunk) {
     const res = await transcribeAudio({
       audioBase64: b64,
       mimeType: chunk.mime,
-      language: document.getElementById('live-course-select')?.value ? 'mix' : getLang(),
+      language: document.getElementById('live-transcription-language')?.value || 'mix',
       mode: 'detailed',
       previousContext: recentTail,
     });

@@ -1109,6 +1109,7 @@
     "pomo_break_body": "Vous êtes prêt à reprendre un bloc d'étude."
   },
   "live": {
+    "transcription_language": "Langue de transcription",
     "title": "Cours en direct",
     "subtitle": "Suivez les étapes guidées pendant que le professeur parle : mots-clés, recherche instantanée et structuration calme après le cours.",
     "enter_btn": "Cours en direct",

@@ -1160,9 +1160,16 @@ function startLiveSpeechPreview(langVal) {
   if (box && prev) {
     box.hidden = false;
     prev.textContent = currentLang() === 'fr'
-      ? `L'IA enregistre la voix en haute fidélité (transcription auto toutes les ${SEGMENT_ROTATE_SECONDS} s)...`
-      : `IA ap anrejistre vwa a ak gwo presizyon (transkripsyon otomatik chak ${SEGMENT_ROTATE_SECONDS} segonn)...`;
+      ? (langVal === 'fr'
+        ? `L'IA enregistre la voix en haute fidélité (transcription auto toutes les ${SEGMENT_ROTATE_SECONDS} s)...`
+        : `L'IA transcrira le créole et le français ensemble après chaque segment de ${SEGMENT_ROTATE_SECONDS} s.`)
+      : (langVal === 'fr'
+        ? `IA ap anrejistre vwa a ak gwo presizyon (transkripsyon otomatik chak ${SEGMENT_ROTATE_SECONDS} segonn)...`
+        : `IA ap transkri Kreyòl ak Fransè ansanm apre chak segman ${SEGMENT_ROTATE_SECONDS} segonn.`);
   }
+  // La reconnaissance intégrée du navigateur est configurée en français et
+  // déforme le Kreyòl. Garder uniquement l'audio source pour le mode ht/mix.
+  if (langVal !== 'fr') return;
   // Sur iOS, SpeechRecognition entre en conflit avec MediaRecorder sur AVAudioSession et corrompt l'audio
   if (isIOS || !SR || !navigator.onLine || !box || !prev) return;
   try {
