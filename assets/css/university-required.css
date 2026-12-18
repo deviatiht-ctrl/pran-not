@@ -9,7 +9,9 @@
 .uni-required-form { display: grid; gap: 11px; margin-top: 28px; }
 .uni-required-form label { color: var(--text, #1b2a4a); font-size: .9rem; font-weight: 700; }
 .uni-required-form .input { width: 100%; min-height: 50px; }
-.uni-required-count { margin: 0 0 6px; color: var(--muted, #667085); font-size: .8rem; }
+.uni-required-catalog-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.uni-required-count { margin: 0; color: var(--muted, #667085); font-size: .8rem; }
+.uni-required-catalog-header button { border: 0; background: transparent; color: var(--accent, #4969bd); cursor: pointer; font: inherit; font-size: .8rem; }
 .uni-required-options { list-style: none; margin: 0; padding: 4px; max-height: 240px; overflow-y: auto; border: 1px solid var(--border, #dce2ec); border-radius: 12px; }
 .uni-required-options button { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text, #1b2a4a); font: inherit; cursor: pointer; }
 .uni-required-options button:hover, .uni-required-options button:focus-visible, .uni-required-options button[aria-pressed="true"] { background: var(--surface-hover, #e8eefb); }

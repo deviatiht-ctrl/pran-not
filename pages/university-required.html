@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../assets/css/variables.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/main.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/components.css?v=20261214">
-  <link rel="stylesheet" href="../assets/css/university-required.css?v=2">
+  <link rel="stylesheet" href="../assets/css/university-required.css?v=3">
 </head>
 <body class="uni-required-page">
   <main class="uni-required-wrap">
@@ -21,7 +21,10 @@
         <label for="required-university" id="uni-required-label">Inivèsite / lekòl siperyè</label>
         <input class="input" id="required-university" name="university" type="text" maxlength="160" required autocomplete="off" placeholder="Chèche oswa ekri non inivèsite a">
         <div class="uni-required-catalog" id="uni-required-catalog">
-          <p id="uni-required-count" class="uni-required-count" aria-live="polite"></p>
+          <div class="uni-required-catalog-header">
+            <p id="uni-required-count" class="uni-required-count" aria-live="polite"></p>
+            <button type="button" id="uni-required-show-all">Montre tout</button>
+          </div>
           <ul id="uni-required-options" class="uni-required-options"></ul>
         </div>
         <p class="uni-required-hint" id="uni-required-hint">Si w pa wè l nan lis la, ekri non konplè li. N ap ajoute l pou lòt etidyan ka jwenn li tou.</p>
@@ -36,6 +39,6 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script type="module" src="../assets/js/pages/university-required.js?v=3"></script>
+  <script type="module" src="../assets/js/pages/university-required.js?v=4"></script>
 </body>
 </html>

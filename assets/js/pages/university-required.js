@@ -63,6 +63,10 @@ function showError(message) {
   const options = document.getElementById('uni-required-options');
   const count = document.getElementById('uni-required-count');
   const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let search = '';
+  const showAll = document.getElementById('uni-required-show-all');
+  showAll.textContent = lang === 'fr' ? 'Tout afficher' : 'Montre tout';
+  showAll.addEventListener('click', () => { search = ''; renderCatalog(); });
   function renderCatalog() {
     const known = universities || [];
     const names = known.map((entry) => ({ label: universityLabel(entry), value: entry.name }));
@@ -71,7 +75,7 @@ function showError(message) {
         names.push({ label: name, value: name });
       }
     }
-    const query = normalize(input.value.trim());
+    const query = normalize(search);
     const filtered = names.filter((entry) => !query || normalize(entry.label).includes(query) || normalize(entry.value).includes(query));
     count.textContent = lang === 'fr' ? `${filtered.length} établissement(s)` : `${filtered.length} etablisman`;
     options.replaceChildren();
@@ -90,7 +94,7 @@ function showError(message) {
     }
   }
   renderCatalog();
-  input.addEventListener('input', renderCatalog);
+  input.addEventListener('input', () => { search = input.value.trim(); renderCatalog(); });
   loadUniversities().then((list) => { universities = list; renderCatalog(); });
   icons();
 
