@@ -8,7 +8,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 // FNUIPH relays the DESRS 2023 recognized higher-education list as indicative
 // and evolving. Keep free entry available because new schools open/change names.
-const FALLBACK_UNIVERSITIES = [
+export const FALLBACK_UNIVERSITIES = [
   'Université d’État d’Haïti (UEH)', 'Université Adventiste d’Haïti (UNAH)', 'Université Américaine des Cayes (UAC)',
   'Université Américaine des Sciences Modernes d’Haïti (UNASMOH)', 'Université Autonome de Port-au-Prince (UNAP)',
   'Université Autonome Charlemagne Péralte (UNACP)', 'Université Bellevue (UNIBEL)', 'Université Caraïbe (UC)',

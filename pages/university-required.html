@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../assets/css/variables.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/main.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/components.css?v=20261214">
-  <link rel="stylesheet" href="../assets/css/university-required.css?v=1">
+  <link rel="stylesheet" href="../assets/css/university-required.css?v=2">
 </head>
 <body class="uni-required-page">
   <main class="uni-required-wrap">
@@ -20,6 +20,10 @@
       <form id="uni-required-form" class="uni-required-form">
         <label for="required-university" id="uni-required-label">Inivèsite / lekòl siperyè</label>
         <input class="input" id="required-university" name="university" type="text" maxlength="160" required autocomplete="off" placeholder="Chèche oswa ekri non inivèsite a">
+        <div class="uni-required-catalog" id="uni-required-catalog">
+          <p id="uni-required-count" class="uni-required-count" aria-live="polite"></p>
+          <ul id="uni-required-options" class="uni-required-options"></ul>
+        </div>
         <p class="uni-required-hint" id="uni-required-hint">Si w pa wè l nan lis la, ekri non konplè li. N ap ajoute l pou lòt etidyan ka jwenn li tou.</p>
         <div class="uni-required-error" id="uni-required-error" role="alert" hidden></div>
         <button class="btn btn-primary uni-required-submit" id="uni-required-submit" type="submit">
@@ -32,6 +36,6 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script type="module" src="../assets/js/pages/university-required.js?v=2"></script>
+  <script type="module" src="../assets/js/pages/university-required.js?v=3"></script>
 </body>
 </html>

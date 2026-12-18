@@ -1,7 +1,7 @@
 import '../supabase.js';
 import { requireAuth, appUrl, updateProfile } from '../auth.js';
 import { getLang } from '../i18n.js';
-import { attachUniversityPicker, matchUniversity } from '../universities.js';
+import { loadUniversities, matchUniversity, FALLBACK_UNIVERSITIES, universityLabel } from '../universities.js';
 import { icons, setLoading } from '../utils.js';
 
 const db = window.db;
@@ -59,7 +59,39 @@ function showError(message) {
   input.placeholder = strings.placeholder;
   if (!isPlaceholder(profile?.university)) input.value = profile.university;
 
-  const universities = await attachUniversityPicker(input);
+  let universities = null;
+  const options = document.getElementById('uni-required-options');
+  const count = document.getElementById('uni-required-count');
+  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function renderCatalog() {
+    const known = universities || [];
+    const names = known.map((entry) => ({ label: universityLabel(entry), value: entry.name }));
+    for (const name of FALLBACK_UNIVERSITIES) {
+      if (!matchUniversity(name, known) && !names.some((entry) => normalize(entry.value) === normalize(name))) {
+        names.push({ label: name, value: name });
+      }
+    }
+    const query = normalize(input.value.trim());
+    const filtered = names.filter((entry) => !query || normalize(entry.label).includes(query) || normalize(entry.value).includes(query));
+    count.textContent = lang === 'fr' ? `${filtered.length} établissement(s)` : `${filtered.length} etablisman`;
+    options.replaceChildren();
+    for (const entry of filtered) {
+      const item = document.createElement('li');
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.textContent = entry.label;
+      select.setAttribute('aria-pressed', String(input.value === entry.value));
+      select.addEventListener('click', () => {
+        input.value = entry.value;
+        for (const other of options.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === select));
+      });
+      item.append(select);
+      options.append(item);
+    }
+  }
+  renderCatalog();
+  input.addEventListener('input', renderCatalog);
+  loadUniversities().then((list) => { universities = list; renderCatalog(); });
   icons();
 
   form.addEventListener('submit', async (event) => {
