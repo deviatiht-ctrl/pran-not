@@ -38,7 +38,7 @@
 .uni-required-error { padding: 10px; border-radius: 10px; background: #fff1ed; color: #a32b17; font-size: .85rem; }
 .uni-required-page [hidden] { display: none !important; }
 @media (max-width: 700px) {
-  .uni-layout { display: block; padding: 12px; min-height: 100dvh; }
+  .uni-layout { display: block; padding: 12px 12px 132px; min-height: 100dvh; }
   .uni-intro { padding: 18px 20px; border-radius: 20px 20px 0 0; gap: 14px; }
   .uni-intro-content { display: grid; grid-template-columns: 1fr; }
   .uni-illustration, .uni-intro-foot, .uni-eyebrow { display: none; }
@@ -47,4 +47,7 @@
   .uni-panel { border-radius: 0 0 20px 20px; padding: 18px; }
   .uni-form { gap: 12px; }
   .uni-list-scroll { max-height: 32dvh; min-height: 110px; }
+  .uni-panel-foot { position: fixed; z-index: 5; bottom: 0; left: 0; right: 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -6px 24px #18284720; }
+  .uni-panel-foot .uni-hint { display: none; }
+  .uni-selection { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
