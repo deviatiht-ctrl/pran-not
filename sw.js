@@ -7,7 +7,7 @@
    - Déclenchement synchronisation Background Sync
    ===================================================================== */
 
-const CACHE_NAME = 'prannot-shell-v91';
+const CACHE_NAME = 'prannot-shell-v92';
 const PRECACHE_LOCAL = [
   './',
   './index.html',
@@ -77,8 +77,8 @@ const PRECACHE_LOCAL = [
   './assets/js/pages/group.js?v=20261213b',
   './assets/js/network-common.js',
   './assets/js/universities.js',
-  './assets/js/pages/university-required.js?v=4',
-  './assets/css/university-required.css?v=3',
+  './assets/js/pages/university-required.js?v=5',
+  './assets/css/university-required.css?v=4',
   './assets/css/network.css?v=20261214',
   './assets/js/pages/settings.js',
   './pages/dashboard.html',

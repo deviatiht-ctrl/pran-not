@@ -2,144 +2,172 @@ import '../supabase.js';
 import { requireAuth, appUrl, updateProfile } from '../auth.js';
 import { getLang } from '../i18n.js';
 import { loadUniversities, matchUniversity, FALLBACK_UNIVERSITIES, universityLabel } from '../universities.js';
-import { icons, setLoading } from '../utils.js';
+import { setLoading } from '../utils.js';
 
-const db = window.db;
 const form = document.getElementById('uni-required-form');
-const input = document.getElementById('required-university');
+const value = document.getElementById('required-university');
+const search = document.getElementById('university-search');
+const options = document.getElementById('uni-required-options');
+const count = document.getElementById('uni-required-count');
+const selection = document.getElementById('uni-selection');
+const add = document.getElementById('uni-add');
 const button = document.getElementById('uni-required-submit');
 const errorBox = document.getElementById('uni-required-error');
+const normalize = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const canonical = (s) => normalize(String(s || '').replace(/\s*\([^()]{1,40}\)\s*$/, ''));
+const isPlaceholder = (s) => !normalize(s) || ['pa presize', 'pas precise', 'non precise', 'universite', 'inivsite', 'inivesite', 'unknown', 'none', 'autre', 'other', 'na', 'null', 'sans universite'].includes(normalize(s));
+const copies = { fr: {
+  step: 'DERNIÈRE ÉTAPE', title: 'Quelle est votre université ?',
+  description: 'Retrouvez les étudiants de votre établissement dans la communauté Pran Nòt.',
+  foot: 'Un seul choix pour votre compte', label: 'Rechercher un établissement',
+  placeholder: 'Nom ou sigle de l’université', all: 'Tout afficher',
+  hint: 'Votre établissement manque ? Saisissez son nom complet pour l’ajouter.',
+  submit: 'Confirmer mon université', empty: 'Aucun établissement sélectionné',
+  chosen: 'Sélection', add: 'Utiliser ce nom', error: 'Impossible d’enregistrer votre choix. Réessayez.',
+  invalid: 'Choisissez un établissement réel ou saisissez son nom complet.',
+  count: (n) => `${n} établissement(s)`,
+}, ht: {
+  step: 'DÈNYE ETAP', title: 'Ki inivèsite ou ye?',
+  description: 'Jwenn etidyan menm inivèsite avè w nan kominote Pran Nòt la.',
+  foot: 'Yon sèl chwa pou kont ou', label: 'Chèche yon etablisman',
+  placeholder: 'Non oswa sig inivèsite a', all: 'Montre tout',
+  hint: 'Ou pa wè lekòl ou a? Ekri non konplè li pou ajoute l.',
+  submit: 'Konfime inivèsite mwen', empty: 'Ou poko chwazi yon etablisman',
+  chosen: 'Chwa ou', add: 'Sèvi ak non sa a', error: 'Nou pa rive sove chwa a. Eseye ankò.',
+  invalid: 'Chwazi yon vrè etablisman oswa ekri non konplè li.',
+  count: (n) => `${n} etablisman`,
+} };
+let copy = copies.ht;
+
+let universities = null;
 let userProfile = null;
+let entries = [];
 
-const copy = {
-  ht: {
-    kicker: 'YON TI DÈNYE ETAP', title: 'Ki inivèsite ou ye?',
-    description: 'Chwazi inivèsite ou pou n konekte w ak kominote etidyan li nan rezo a. N ap mande w sa yon sèl fwa.',
-    label: 'Inivèsite / lekòl siperyè', placeholder: 'Chèche oswa ekri non inivèsite a',
-    hint: 'Si w pa wè l nan lis la, ekri non konplè li. N ap ajoute l pou lòt etidyan ka jwenn li tou.',
-    submit: 'Konfime inivèsite mwen', foot: 'Chwa w la ap konekte w ak lòt etidyan menm inivèsite a.',
-    required: 'Ekri non inivèsite w la pou kontinye.',
-    error: 'Nou pa t rive sove chwa a. Eseye chwazi yon non nan lis la oswa eseye ankò.',
-  },
-  fr: {
-    kicker: 'UNE DERNIÈRE ÉTAPE', title: 'Quelle est votre université ?',
-    description: 'Choisissez votre établissement pour rejoindre sa communauté étudiante. Nous ne vous le demanderons qu’une fois.',
-    label: 'Université / établissement supérieur', placeholder: 'Recherchez ou saisissez le nom',
-    hint: 'S’il n’apparaît pas dans la liste, saisissez son nom complet. Nous l’ajouterons pour les autres étudiants.',
-    submit: 'Confirmer mon université', foot: 'Votre choix vous reliera aux étudiants du même établissement.',
-    required: 'Saisissez le nom de votre université pour continuer.',
-    error: 'Impossible d’enregistrer votre choix. Sélectionnez un établissement dans la liste ou réessayez.',
-  },
-};
-
-function isPlaceholder(value) {
-  const normalized = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  return !normalized || ['papresize', 'pasprecise', 'nonprecise', 'universitenonprecisee', 'inivesite', 'inivsite', 'universite', 'university', 'unknown', 'inconnue', 'none', 'autre', 'other', 'na', 'null', 'sansuniversite'].includes(normalized);
+function updateSelection(name) {
+  value.value = name;
+  selection.textContent = name ? `${copy.chosen} · ${name}` : copy.empty;
+  button.disabled = !name;
+  errorBox.hidden = true;
+  for (const item of options.querySelectorAll('button')) {
+    item.setAttribute('aria-pressed', String(item.dataset.name === name));
+  }
 }
 
-function showError(message) {
-  errorBox.textContent = message;
-  errorBox.hidden = false;
+function buildEntries() {
+  const known = universities || [];
+  const result = [];
+  const seen = new Set();
+  for (const u of known) {
+    const key = canonical(u.name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ name: u.name, short: u.short_name, label: universityLabel(u) });
+  }
+  for (const name of FALLBACK_UNIVERSITIES) {
+    const key = canonical(name);
+    if (seen.has(key) || matchUniversity(name, known)) continue;
+    seen.add(key);
+    const short = name.match(/\(([^()]+)\)\s*$/)?.[1] || '';
+    result.push({ name, short, label: name });
+  }
+  entries = result;
+}
+
+function renderCatalog() {
+  buildEntries();
+  const query = normalize(search.value);
+  const filtered = entries.filter((entry) => !query || normalize(`${entry.label} ${entry.name}`).includes(query));
+  count.textContent = copy.count(filtered.length);
+  options.replaceChildren();
+  for (const entry of filtered) {
+    const row = document.createElement('li');
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.dataset.name = entry.name;
+    pick.setAttribute('aria-pressed', String(value.value === entry.name));
+    const mark = document.createElement('span');
+    mark.className = 'uni-option-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = (entry.short || 'UNI').slice(0, 4).toUpperCase();
+    const name = document.createElement('span');
+    name.className = 'uni-option-name';
+    name.textContent = entry.name;
+    const radio = document.createElement('span');
+    radio.className = 'uni-option-radio';
+    radio.setAttribute('aria-hidden', 'true');
+    pick.append(mark, name, radio);
+    pick.addEventListener('click', () => updateSelection(entry.name));
+    row.append(pick);
+    options.append(row);
+  }
+  const typed = search.value.trim();
+  add.hidden = typed.length < 3 || entries.some((entry) => canonical(entry.name) === canonical(typed));
+  add.textContent = `${copy.add} · ${typed}`;
 }
 
 (async () => {
   const { profile } = await requireAuth({ requireUniversity: false });
   userProfile = profile;
   const lang = getLang() === 'fr' ? 'fr' : 'ht';
-  const strings = copy[lang];
+  copy = copies[lang];
   document.documentElement.lang = lang;
-  document.title = `${strings.title} — Pran Nòt`;
-  document.getElementById('uni-required-kicker').textContent = strings.kicker;
-  document.getElementById('uni-required-title').textContent = strings.title;
-  document.getElementById('uni-required-description').textContent = strings.description;
-  document.getElementById('uni-required-label').textContent = strings.label;
-  document.getElementById('uni-required-hint').textContent = strings.hint;
-  document.getElementById('uni-required-submit-label').textContent = strings.submit;
-  document.getElementById('uni-required-footnote').textContent = strings.foot;
-  input.placeholder = strings.placeholder;
-  if (!isPlaceholder(profile?.university)) input.value = profile.university;
-
-  let universities = null;
-  const options = document.getElementById('uni-required-options');
-  const count = document.getElementById('uni-required-count');
-  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  let search = '';
-  const showAll = document.getElementById('uni-required-show-all');
-  showAll.textContent = lang === 'fr' ? 'Tout afficher' : 'Montre tout';
-  showAll.addEventListener('click', () => { search = ''; renderCatalog(); });
-  function renderCatalog() {
-    const known = universities || [];
-    const names = known.map((entry) => ({ label: universityLabel(entry), value: entry.name }));
-    for (const name of FALLBACK_UNIVERSITIES) {
-      if (!matchUniversity(name, known) && !names.some((entry) => normalize(entry.value) === normalize(name))) {
-        names.push({ label: name, value: name });
-      }
-    }
-    const query = normalize(search);
-    const filtered = names.filter((entry) => !query || normalize(entry.label).includes(query) || normalize(entry.value).includes(query));
-    count.textContent = lang === 'fr' ? `${filtered.length} établissement(s)` : `${filtered.length} etablisman`;
-    options.replaceChildren();
-    for (const entry of filtered) {
-      const item = document.createElement('li');
-      const select = document.createElement('button');
-      select.type = 'button';
-      select.textContent = entry.label;
-      select.setAttribute('aria-pressed', String(input.value === entry.value));
-      select.addEventListener('click', () => {
-        input.value = entry.value;
-        for (const other of options.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === select));
-      });
-      item.append(select);
-      options.append(item);
-    }
-  }
+  document.title = `${copy.title} — Pran Nòt`;
+  for (const [id, text] of Object.entries({
+    'uni-required-kicker': copy.step, 'uni-required-title': copy.title,
+    'uni-required-description': copy.description, 'uni-intro-foot': copy.foot,
+    'uni-required-label': copy.label, 'uni-required-hint': copy.hint,
+    'uni-required-submit-label': copy.submit, 'uni-required-show-all': copy.all,
+  })) document.getElementById(id).textContent = text;
+  search.placeholder = copy.placeholder;
   renderCatalog();
-  input.addEventListener('input', () => { search = input.value.trim(); renderCatalog(); });
-  loadUniversities().then((list) => { universities = list; renderCatalog(); });
-  icons();
-
+  updateSelection(isPlaceholder(profile?.university) ? '' : profile.university);
+  search.addEventListener('input', renderCatalog);
+  document.getElementById('uni-required-show-all').addEventListener('click', () => {
+    search.value = '';
+    renderCatalog();
+  });
+  add.addEventListener('click', () => {
+    const name = search.value.trim();
+    if (!isPlaceholder(name)) updateSelection(name);
+    else showError(copy.invalid);
+  });
+  loadUniversities().then((list) => {
+    universities = list;
+    const match = matchUniversity(value.value, list);
+    if (match) updateSelection(match.name);
+    renderCatalog();
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    errorBox.hidden = true;
-    const name = input.value.trim();
-    if (name.length < 3) { showError(strings.required); return; }
-
+    const name = value.value.trim();
+    if (name.length < 3 || isPlaceholder(name)) { showError(copy.invalid); return; }
     setLoading(button, true);
     try {
-      const { data, error } = await db.rpc('pran_not_choose_university', { p_name: name });
+      const { data, error } = await window.db.rpc('pran_not_choose_university', { p_name: name });
       let saved = Array.isArray(data) ? data[0] : data;
       if (error) {
-        if (String(error.message || '').includes('choose_a_real_university')) throw error;
-        // Existing catalog entries can also be saved through the profile flow.
         const known = matchUniversity(name, universities);
         if (!known) throw error;
-        const profile = await updateProfile({ university: known.name, university_id: known.id });
-        saved = { id: profile.university_id, name: profile.university };
+        const updated = await updateProfile({ university: known.name, university_id: known.id });
+        saved = { id: updated.university_id, name: updated.university };
       }
       if (!saved?.id) throw new Error('university_not_saved');
-
       try {
         const cached = JSON.parse(localStorage.getItem('prannot.profile') || '{}');
         localStorage.setItem('prannot.profile', JSON.stringify({
           ...cached, ...userProfile, university: saved.name, university_id: saved.id,
         }));
-      } catch { /* profil re-lu sur la page suivante */ }
-
+      } catch { /* Profil la ap relè sou paj ki vin apre a. */ }
       const next = new URLSearchParams(location.search).get('next') || '/pages/dashboard.html';
       location.replace(next.startsWith('/') && !next.startsWith('//') ? appUrl(next) : appUrl('pages/dashboard.html'));
-    } catch (err) {
-      console.warn('[university-required] save failed', err);
-      const message = String(err?.message || '').includes('choose_a_real_university')
-        ? (lang === 'fr' ? 'Choisissez une université réelle dans la liste ou saisissez son nom complet.' : 'Chwazi yon vrè inivèsite nan lis la oswa ekri non konplè li.')
-        : strings.error;
-      showError(message);
+    } catch {
+      showError(copy.error);
       setLoading(button, false);
     }
   });
-})().catch((err) => {
-  console.error('[university-required] initialization failed', err);
-  errorBox.textContent = getLang() === 'fr'
-    ? 'Impossible de charger la liste. Vérifiez votre connexion et rechargez la page.'
-    : 'Nou pa rive chaje lis la. Tcheke koneksyon an epi rechaje paj la.';
+})().catch(() => showError(copy.error));
+
+function showError(message) {
+  errorBox.textContent = message;
   errorBox.hidden = false;
-});
+}
