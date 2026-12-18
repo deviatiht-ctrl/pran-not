@@ -214,7 +214,7 @@ begin
       coalesce((select max(position) + 1 from public.pran_not_universities), 100),
       true
     )
-    on conflict (id) do nothing;
+    on conflict on constraint pran_not_universities_pkey do nothing;
 
     select u.* into v_existing from public.pran_not_universities u where u.id = v_id;
   end if;

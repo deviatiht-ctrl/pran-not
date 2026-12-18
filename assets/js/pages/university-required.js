@@ -1,7 +1,7 @@
 import '../supabase.js';
-import { requireAuth, appUrl } from '../auth.js';
+import { requireAuth, appUrl, updateProfile } from '../auth.js';
 import { getLang } from '../i18n.js';
-import { attachUniversityPicker } from '../universities.js';
+import { attachUniversityPicker, matchUniversity } from '../universities.js';
 import { icons, setLoading } from '../utils.js';
 
 const db = window.db;
@@ -19,7 +19,7 @@ const copy = {
     hint: 'Si w pa wè l nan lis la, ekri non konplè li. N ap ajoute l pou lòt etidyan ka jwenn li tou.',
     submit: 'Konfime inivèsite mwen', foot: 'Chwa w la ap konekte w ak lòt etidyan menm inivèsite a.',
     required: 'Ekri non inivèsite w la pou kontinye.',
-    error: 'Nou pa t rive sove chwa a. Tcheke koneksyon an epi eseye ankò.',
+    error: 'Nou pa t rive sove chwa a. Eseye chwazi yon non nan lis la oswa eseye ankò.',
   },
   fr: {
     kicker: 'UNE DERNIÈRE ÉTAPE', title: 'Quelle est votre université ?',
@@ -28,7 +28,7 @@ const copy = {
     hint: 'S’il n’apparaît pas dans la liste, saisissez son nom complet. Nous l’ajouterons pour les autres étudiants.',
     submit: 'Confirmer mon université', foot: 'Votre choix vous reliera aux étudiants du même établissement.',
     required: 'Saisissez le nom de votre université pour continuer.',
-    error: 'Impossible d’enregistrer votre choix. Vérifiez la connexion et réessayez.',
+    error: 'Impossible d’enregistrer votre choix. Sélectionnez un établissement dans la liste ou réessayez.',
   },
 };
 
@@ -59,7 +59,7 @@ function showError(message) {
   input.placeholder = strings.placeholder;
   if (!isPlaceholder(profile?.university)) input.value = profile.university;
 
-  await attachUniversityPicker(input);
+  const universities = await attachUniversityPicker(input);
   icons();
 
   form.addEventListener('submit', async (event) => {
@@ -71,8 +71,15 @@ function showError(message) {
     setLoading(button, true);
     try {
       const { data, error } = await db.rpc('pran_not_choose_university', { p_name: name });
-      if (error) throw error;
-      const saved = Array.isArray(data) ? data[0] : data;
+      let saved = Array.isArray(data) ? data[0] : data;
+      if (error) {
+        if (String(error.message || '').includes('choose_a_real_university')) throw error;
+        // Existing catalog entries can also be saved through the profile flow.
+        const known = matchUniversity(name, universities);
+        if (!known) throw error;
+        const profile = await updateProfile({ university: known.name, university_id: known.id });
+        saved = { id: profile.university_id, name: profile.university };
+      }
       if (!saved?.id) throw new Error('university_not_saved');
 
       try {
