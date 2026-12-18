@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Statistik etidyan — Pran Nòt</title>
+  <meta name="theme-color" content="#1B2A4A">
+  <link rel="icon" href="../../assets/icons/icon-192.png">
+  <link rel="stylesheet" href="../../assets/css/variables.css?v=20261214">
+  <link rel="stylesheet" href="../../assets/css/main.css?v=20261214">
+  <link rel="stylesheet" href="../../assets/css/navbar.css?v=20261214">
+  <link rel="stylesheet" href="../../assets/css/components.css?v=20261214">
+  <link rel="stylesheet" href="../../assets/css/admin.css?v=20261214">
+  <link rel="stylesheet" href="../../assets/css/student-stats.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Ale nan kontni prensipal</a>
+  <div class="admin-shell">
+    <aside id="admin-sidebar" class="admin-sidebar"></aside>
+    <main id="main" class="admin-main">
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">Pran Nòt Admin</span>
+          <h1 id="stats-title">Statistik etidyan</h1>
+          <p class="muted" id="stats-sub"></p>
+        </div>
+        <button class="btn btn-secondary" id="stats-refresh" type="button"></button>
+      </div>
+      <p id="stats-status" class="muted" role="status"></p>
+      <section id="stats-kpis" class="admin-kpi-grid"></section>
+      <section class="card stats-section">
+        <h2 id="stats-daily-title"></h2>
+        <p class="muted" id="stats-daily-sub"></p>
+        <div id="stats-chart" class="stats-chart"></div>
+      </section>
+      <section class="card stats-section">
+        <h2 id="stats-uni-title"></h2>
+        <div id="stats-universities" class="stats-universities"></div>
+      </section>
+      <section class="card stats-section">
+        <h2 id="stats-list-title"></h2>
+        <div class="admin-toolbar">
+          <input class="input" type="search" id="stats-search">
+          <select class="select" id="stats-uni-filter"></select>
+          <select class="select" id="stats-sort"></select>
+        </div>
+        <div id="stats-table" class="table-wrap"></div>
+        <div id="stats-pagination" class="pagination"></div>
+      </section>
+      <section class="card stats-section" id="stats-detail" hidden tabindex="-1"></section>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../../assets/js/pages/admin-student-stats.js"></script>
+</body>
+</html>

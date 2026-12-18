@@ -80,14 +80,14 @@ async function getCurrentUserId() {
   }
 }
 
-export async function trackEvent(eventType, { targetLabel = null, pagePath = null } = {}) {
-  if (!navigator.onLine || !window.db) return;
+export async function trackEvent(eventType, { targetLabel = null, pagePath = null, userId: knownUserId = null } = {}) {
+  if (!navigator.onLine || !window.db) return false;
   try {
     const visitorId = getVisitorId();
     const sessionId = getSessionId();
-    const userId = await getCurrentUserId();
+    const userId = knownUserId || await getCurrentUserId();
     const lang = localStorage.getItem('prannot.lang') || document.documentElement.lang || 'ht';
-    await window.db.from('pran_not_site_visits').insert({
+    const { error } = await window.db.from('pran_not_site_visits').insert({
       visitor_id: visitorId,
       session_id: sessionId,
       user_id: userId,
@@ -98,9 +98,32 @@ export async function trackEvent(eventType, { targetLabel = null, pagePath = nul
       device_type: detectDeviceType(),
       lang: lang === 'fr' ? 'fr' : 'ht',
     });
+    return !error;
   } catch {
     // Silencieux si hors-ligne ou table non déployée
+    return false;
   }
+}
+
+const haitiDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Port-au-Prince', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function activityDay(value = new Date()) {
+  const parts = Object.fromEntries(haitiDateFormatter.formatToParts(new Date(value))
+    .filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** Record one app visit per account and Haiti calendar day on this device. */
+export async function trackDailyActivity(userId) {
+  if (!userId || !navigator.onLine || location.pathname.includes('/pages/admin/')) return;
+  const key = `prannot.activity.${userId}`;
+  const day = activityDay();
+  try {
+    if (localStorage.getItem(key) === day) return;
+    if (await trackEvent('app_activity', { userId })) localStorage.setItem(key, day);
+  } catch { /* Storage may be unavailable. */ }
 }
 
 export function initSiteAnalytics() {

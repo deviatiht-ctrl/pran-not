@@ -23,6 +23,7 @@ export async function initAdminPage(activeKey) {
     const links = [
       { key: 'overview', href: 'pages/admin/dashboard.html', ic: 'layout-dashboard', label: t('admin.nav_overview') },
       { key: 'users', href: 'pages/admin/users.html', ic: 'users', label: t('admin.nav_users') },
+      { key: 'student-stats', href: 'pages/admin/student-stats.html', ic: 'chart-no-axes-combined', label: getLang() === 'fr' ? 'Statistiques étudiants' : 'Statistik etidyan' },
       { key: 'content', href: 'pages/admin/content.html', ic: 'flag', label: t('admin.nav_content') },
       { key: 'feedback', href: 'pages/admin/feedback.html', ic: 'star', label: t('admin.nav_feedback') },
       { key: 'ai', href: 'pages/admin/ai-usage.html', ic: 'cpu', label: t('admin.nav_ai') },

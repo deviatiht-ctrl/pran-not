@@ -6,6 +6,7 @@ import './supabase.js';
 import { initI18n, detectLang } from './i18n.js';
 import { syncThemeFromProfile } from './theme.js';
 import { cacheGet, cacheSet, cacheDel, cacheEntriesByPrefix } from './offline.js';
+import { trackDailyActivity } from './analytics.js';
 
 const db = window.db;
 let profileCache = null;
@@ -280,6 +281,7 @@ export async function requireAuth({ requireOnboarded = true, requireUniversity =
 
   // Ping silencieux d'activité (toutes les 15 min) pour garder last_seen_at exact sur toutes les pages
   if (requireOnboarded && navigator.onLine && !session.user?.is_offline_guest) {
+    trackDailyActivity(session.user.id).catch(() => {});
     const lastPing = Number(sessionStorage.getItem('prannot.lastPing') || 0);
     if (Date.now() - lastPing > 15 * 60 * 1000) {
       sessionStorage.setItem('prannot.lastPing', String(Date.now()));
