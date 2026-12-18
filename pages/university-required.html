@@ -8,12 +8,12 @@
   <link rel="stylesheet" href="../assets/css/variables.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/main.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/components.css?v=20261214">
-  <link rel="stylesheet" href="../assets/css/university-picker.css">
+  <link rel="stylesheet" href="../assets/css/university-search.css">
 </head>
 <body class="uni-required-page">
   <main class="uni-layout">
     <aside class="uni-intro">
-      <div class="uni-brand"><span class="uni-brand-mark">PN</span><span>Pran Nòt</span></div>
+      <div class="uni-brand"><img class="uni-brand-logo" src="../assets/icons/icon-nav.png" alt=""><span>Pran Nòt</span></div>
       <div class="uni-intro-content">
         <div class="uni-illustration" aria-hidden="true">
           <svg viewBox="0 0 120 120" fill="none"><path d="M15 46 60 20l45 26H15Z" fill="#ffad62"/><path d="M24 52h72M29 86h62M20 96h80M34 55v27m17-27v27m18-27v27m17-27v27" stroke="white" stroke-width="7" stroke-linecap="round"/><circle cx="60" cy="36" r="4" fill="#263b72"/></svg>
@@ -27,10 +27,10 @@
     <section class="uni-panel" aria-labelledby="uni-required-title">
       <form id="uni-required-form" class="uni-form">
         <div class="uni-panel-head">
-          <label for="university-search" id="uni-required-label">Inivèsite / lekòl siperyè</label>
+          <label for="university-search" id="uni-required-label">Chèche yon inivèsite</label>
           <div class="uni-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <input id="university-search" type="search" maxlength="160" autocomplete="off" placeholder="Chèche inivèsite a">
+            <input id="university-search" type="search" maxlength="160" autocomplete="off" placeholder="Tape non oswa sig inivèsite a">
           </div>
           <div class="uni-catalog-heading"><p id="uni-required-count" aria-live="polite"></p><button type="button" id="uni-required-show-all">Montre tout</button></div>
         </div>
@@ -47,6 +47,6 @@
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="../assets/js/pages/university-required.js?v=5"></script>
+  <script type="module" src="../assets/js/pages/university-picker-ui.js"></script>
 </body>
 </html>

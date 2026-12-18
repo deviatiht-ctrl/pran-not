@@ -19,8 +19,8 @@ const isPlaceholder = (s) => !normalize(s) || ['pa presize', 'pas precise', 'non
 const copies = { fr: {
   step: 'DERNIÈRE ÉTAPE', title: 'Quelle est votre université ?',
   description: 'Retrouvez les étudiants de votre établissement dans la communauté Pran Nòt.',
-  foot: 'Un seul choix pour votre compte', label: 'Rechercher un établissement',
-  placeholder: 'Nom ou sigle de l’université', all: 'Tout afficher',
+  foot: 'Un seul choix pour votre compte', label: 'Rechercher une université',
+  placeholder: 'Tapez le nom ou le sigle', all: 'Tout afficher',
   hint: 'Votre établissement manque ? Saisissez son nom complet pour l’ajouter.',
   submit: 'Confirmer mon université', empty: 'Aucun établissement sélectionné',
   chosen: 'Sélection', add: 'Utiliser ce nom', error: 'Impossible d’enregistrer votre choix. Réessayez.',
@@ -29,8 +29,8 @@ const copies = { fr: {
 }, ht: {
   step: 'DÈNYE ETAP', title: 'Ki inivèsite ou ye?',
   description: 'Jwenn etidyan menm inivèsite avè w nan kominote Pran Nòt la.',
-  foot: 'Yon sèl chwa pou kont ou', label: 'Chèche yon etablisman',
-  placeholder: 'Non oswa sig inivèsite a', all: 'Montre tout',
+  foot: 'Yon sèl chwa pou kont ou', label: 'Chèche yon inivèsite',
+  placeholder: 'Tape non oswa sig inivèsite a', all: 'Montre tout',
   hint: 'Ou pa wè lekòl ou a? Ekri non konplè li pou ajoute l.',
   submit: 'Konfime inivèsite mwen', empty: 'Ou poko chwazi yon etablisman',
   chosen: 'Chwa ou', add: 'Sèvi ak non sa a', error: 'Nou pa rive sove chwa a. Eseye ankò.',
@@ -106,8 +106,6 @@ function renderCatalog() {
 }
 
 (async () => {
-  const { profile } = await requireAuth({ requireUniversity: false });
-  userProfile = profile;
   const lang = getLang() === 'fr' ? 'fr' : 'ht';
   copy = copies[lang];
   document.documentElement.lang = lang;
@@ -120,7 +118,7 @@ function renderCatalog() {
   })) document.getElementById(id).textContent = text;
   search.placeholder = copy.placeholder;
   renderCatalog();
-  updateSelection(isPlaceholder(profile?.university) ? '' : profile.university);
+  updateSelection('');
   search.addEventListener('input', renderCatalog);
   document.getElementById('uni-required-show-all').addEventListener('click', () => {
     search.value = '';
@@ -137,6 +135,9 @@ function renderCatalog() {
     if (match) updateSelection(match.name);
     renderCatalog();
   });
+  const { profile } = await requireAuth({ requireUniversity: false });
+  userProfile = profile;
+  if (!value.value && !isPlaceholder(profile?.university)) updateSelection(profile.university);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = value.value.trim();
