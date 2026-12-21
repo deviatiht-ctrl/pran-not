@@ -5,6 +5,7 @@ import { getLang } from '../i18n.js';
 import { callEdge } from '../ai.js';
 import { htmlToText, pageEnter } from '../utils.js';
 import { getLocalStorageDrafts } from '../local-note-drafts.js';
+import { cacheGet, cacheEntriesByPrefix, getQueueItems } from '../offline.js';
 
 const el = (id) => document.getElementById(id);
 const fr = getLang() === 'fr';
@@ -280,18 +281,46 @@ async function init() {
   await initAppChrome({ user, profile, active: 'review' });
   pageEnter();
   const db = window.db;
-  const courseResponse = await db.from('pran_not_courses').select('id, name').eq('user_id', user.id);
-  if (courseResponse.error) throw courseResponse.error;
-  courses = new Map((courseResponse.data || []).map((c) => [c.id, c.name]));
+  let courseRows = (await cacheGet(`courses_list_${user.id}`)) || [];
+  try {
+    const courseResponse = await db.from('pran_not_courses').select('id, name').eq('user_id', user.id);
+    if (courseResponse.error) throw courseResponse.error;
+    courseRows = courseResponse.data || [];
+  } catch { /* Nòt yo ka toujou parèt san lis kou a. */ }
+  courses = new Map(courseRows.map((c) => [c.id, c.name]));
   const localDrafts = getLocalStorageDrafts(new Map([...courses].map(([id, name]) => [id, { name }])));
   const loaded = [...localDrafts];
-  for (let start = 0; ; start += 100) {
-    const { data, error } = await db.from('pran_not_notes')
-      .select('id, title, course_id, created_at, status, content_text, content_html, raw_text, summary, structured')
-      .eq('user_id', user.id).order('created_at', { ascending: false }).range(start, start + 99);
-    if (error) throw error;
-    loaded.push(...(data || []).filter((n) => !n.status || n.status === 'ready'));
-    if (!data || data.length < 100) break;
+  const completedNote = (n) => !['draft', 'queued', 'pending', 'processing', 'failed', 'error'].includes(String(n.status || '').toLowerCase());
+  let remoteFailed = false;
+  try {
+    for (let start = 0; ; start += 100) {
+      const { data, error } = await db.from('pran_not_notes')
+        .select('id, title, course_id, created_at, status, content_text, content_html, raw_text, summary, structured')
+        .eq('user_id', user.id).order('created_at', { ascending: false }).order('id').range(start, start + 99);
+      if (error) throw error;
+      loaded.push(...(data || []).filter(completedNote));
+      if (!data || data.length < 100) break;
+    }
+  } catch {
+    remoteFailed = true;
+  }
+  if (remoteFailed) {
+    const [list, individual] = await Promise.all([
+      cacheGet(`notes_list_${user.id}`), cacheEntriesByPrefix('note_'),
+    ]);
+    const cached = [...(Array.isArray(list) ? list : []), ...(individual || []).map((e) => e.data)];
+    const seen = new Set(loaded.map((n) => n.id));
+    for (const n of cached) if (n?.id && (!n.user_id || n.user_id === user.id) && completedNote(n) && !seen.has(n.id)) {
+      loaded.push(n);
+      seen.add(n.id);
+    }
+    el('revision-progress').textContent = L('Sèvè a pa reponn nèt. Nòt lokal ki disponib yo parèt.', 'Le serveur n’a pas répondu complètement. Les notes locales disponibles sont affichées.');
+  }
+  const pending = await getQueueItems();
+  for (const item of pending || []) {
+    if (item.kind !== 'note' || !item.payload || !completedNote(item.payload)) continue;
+    const p = item.payload;
+    loaded.push({ ...p, id: `local:${item.id}`, created_at: new Date(item.createdAt).toISOString(), is_local_draft: true });
   }
   // Include notes explicitly shared with permission to copy in study groups.
   try {
