@@ -54,7 +54,7 @@ function renderDecks() {
       ${d.description ? `<p class="text-sm muted line-clamp-2">${esc(d.description)}</p>` : ''}
       <div class="row-wrap mt-4">
         <button type="button" class="btn btn-sm btn-primary" data-open-deck="${esc(d.id)}">${esc(t('common.open'))}</button>
-        <a class="btn btn-sm btn-secondary" href="./review.html?deck=${esc(d.id)}">${esc(t('nav.review'))}</a>
+        <a class="btn btn-sm btn-secondary" href="./review-cards.html?deck=${esc(d.id)}">${esc(t('nav.review'))}</a>
       </div>
     </article>`;
   }).join('');
@@ -121,7 +121,7 @@ function renderDeckDetail() {
         <button type="button" class="btn btn-sm btn-secondary" id="dedupe-btn">${icon('git-merge')}<span>${esc(t('flashcards.dedupe'))}</span></button>
         <button type="button" class="btn btn-sm btn-secondary" id="ai-cards-btn">${icon('sparkles')}<span>${esc(t('flashcards.generate_ai'))}</span></button>
         <button type="button" class="btn btn-sm btn-primary" id="add-card-btn">${icon('plus')}<span>${esc(t('flashcards.new_card'))}</span></button>
-        <a class="btn btn-sm btn-dark" href="./review.html?deck=${esc(activeDeck.id)}">${icon('play')}<span>${esc(t('nav.review'))}</span></a>
+        <a class="btn btn-sm btn-dark" href="./review-cards.html?deck=${esc(activeDeck.id)}">${icon('play')}<span>${esc(t('nav.review'))}</span></a>
       </div>
     </div>
 

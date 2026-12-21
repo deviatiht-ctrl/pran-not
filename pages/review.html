@@ -3,6 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    if (new URLSearchParams(location.search).has('deck')) {
+      location.replace('./review-cards.html' + location.search);
+    }
+  </script>
   <title>Revize — Pran Nòt</title>
   <meta name="theme-color" content="#1B2A4A">
   <link rel="manifest" href="../manifest.json">
@@ -21,33 +26,51 @@
   <link rel="stylesheet" href="../assets/css/navbar.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/mobile-nav.css?v=20261214">
   <link rel="stylesheet" href="../assets/css/components.css?v=20261214">
+  <link rel="stylesheet" href="../assets/css/revision-document.css">
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="common.skip_content">Ale nan kontni prensipal</a>
 
-  <main id="main" class="app-main narrow">
+  <main id="main" class="app-main revision-main">
     <div class="page-head">
       <div>
-        <span class="eyebrow"><i data-lucide="layers" aria-hidden="true"></i><span data-i18n="nav.review">Revize</span></span>
-        <h1 data-i18n="review.title">Sesyon revizyon</h1>
-        <p data-i18n="review.sub">Algorit SM-2 kalkile moman egzak pou w pa bliye sa w aprann.</p>
-      </div>
-      <div class="page-head-actions">
-        <a class="btn btn-secondary" href="./flashcards.html">
-          <i data-lucide="sliders" aria-hidden="true"></i>
-          <span data-i18n="flashcards.title">Kat memwa</span>
-        </a>
+        <span class="eyebrow">Pran Nòt · Revize</span>
+        <h1 id="revision-title">Dokiman revizyon</h1>
+        <p id="revision-sub">Chwazi nòt ou yo pou kreye yon dokiman ki byen òganize pou etidye.</p>
       </div>
     </div>
-
-    <div id="review-root">
-      <div class="skeleton skeleton-card" style="height:320px;"></div>
-    </div>
+    <section class="card revision-picker" aria-labelledby="pick-title">
+      <div class="revision-step"><span>1</span><h2 id="pick-title">Chwazi nòt yo</h2></div>
+      <p class="muted" id="revision-sharing-hint">Ou ka chwazi nòt pa w ak nòt lòt etidyan pataje avèk pèmisyon pou kopye.</p>
+      <label class="revision-label" for="revision-search" id="search-label">Chèche yon kou oswa yon nòt</label>
+      <input class="input" id="revision-search" type="search" placeholder="Non kou oswa nòt">
+      <div class="revision-tools">
+        <button class="btn btn-secondary" type="button" id="select-visible">Chwazi sa ki parèt</button>
+        <button class="btn btn-secondary" type="button" id="clear-selection">Retire tout</button>
+      </div>
+      <p id="revision-count" class="muted" aria-live="polite"></p>
+      <div id="revision-notes" class="revision-notes"><p>Ap chaje nòt yo…</p></div>
+    </section>
+    <section class="card revision-controls" aria-labelledby="generate-title">
+      <div class="revision-step"><span>2</span><h2 id="generate-title">Prepare dokiman an</h2></div>
+      <label class="revision-label" for="revision-language" id="language-label">Lang dokiman an</label>
+      <select class="input" id="revision-language"><option value="ht">Kreyòl ayisyen</option><option value="fr">Français</option></select>
+      <button class="btn btn-primary" id="generate-revision" type="button" disabled>Kreye dokiman ak IA</button>
+      <p id="revision-progress" role="status" aria-live="polite"></p>
+    </section>
+    <section id="revision-output" hidden>
+      <div class="card revision-actions">
+        <h2 id="result-title">Dokiman ou</h2>
+        <button class="btn btn-secondary" id="print-revision" type="button">Enprime / PDF</button>
+        <button class="btn btn-secondary" id="word-revision" type="button">Telechaje Word</button>
+      </div>
+      <article id="revision-result" class="card"></article>
+    </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-  <script type="module" src="../assets/js/pages/review.js"></script>
+  <script type="module" src="../assets/js/pages/revision-document.js"></script>
 </body>
 </html>

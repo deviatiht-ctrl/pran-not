@@ -1,0 +1,35 @@
+.revision-main { max-width: 960px; }
+.revision-picker, .revision-controls, #revision-output { margin-bottom: 20px; }
+.revision-step, .revision-tools, .revision-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.revision-step { margin-bottom: 18px; }
+.revision-step span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #e5edff; color: #274a9a; font-weight: 800; }
+.revision-step h2, .revision-actions h2 { margin: 0; }
+.revision-label { display: block; font-weight: 650; margin: 10px 0 6px; }
+.revision-tools { margin: 12px 0; }
+.revision-notes { display: grid; gap: 12px; max-height: 52vh; overflow: auto; padding: 2px; }
+.revision-group { border: 1px solid var(--border-color, #dbe2ed); border-radius: 14px; padding: 12px; }
+.revision-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.revision-group-head h3 { margin: 0; overflow-wrap: anywhere; }
+.revision-note { display: flex; align-items: flex-start; gap: 12px; padding: 10px 4px; border-top: 1px solid #dbe2ed; cursor: pointer; overflow-wrap: anywhere; }
+.revision-note input { width: 20px; height: 20px; flex: none; accent-color: #365db1; }
+.revision-note small { display: block; opacity: .75; }
+.revision-controls select { max-width: 320px; margin-bottom: 14px; }
+#revision-progress { margin-top: 10px; }
+.revision-actions { margin-bottom: 12px; }
+#revision-result { line-height: 1.65; overflow-wrap: anywhere; }
+#revision-result h2 { margin-top: 22px; border-bottom: 1px solid #dbe2ed; }
+#revision-result h3, #revision-result h4 { margin-top: 16px; }
+#revision-result ul { padding-left: 24px; }
+#revision-result .revision-source { font-size: .85rem; opacity: .75; }
+@media (max-width: 600px) {
+  .revision-picker, .revision-controls, #revision-result { padding: 16px; }
+  .revision-notes { max-height: 55dvh; }
+  .revision-actions .btn { flex: 1 1 auto; }
+}
+@media print {
+  body * { visibility: hidden !important; }
+  #revision-result, #revision-result * { visibility: visible !important; }
+  #revision-result { position: absolute; top: 0; left: 0; width: 100%; color: #111; background: white; border: 0; box-shadow: none; }
+  #revision-result h2, #revision-result h3, #revision-result h4 { break-after: avoid; }
+  #revision-result h2 { break-before: page; }
+}
