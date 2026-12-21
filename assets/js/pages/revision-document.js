@@ -4,6 +4,7 @@ import { initAppChrome } from '../navbar.js';
 import { getLang } from '../i18n.js';
 import { callEdge } from '../ai.js';
 import { htmlToText, pageEnter } from '../utils.js';
+import { getLocalStorageDrafts } from '../local-note-drafts.js';
 
 const el = (id) => document.getElementById(id);
 const fr = getLang() === 'fr';
@@ -72,7 +73,7 @@ function renderNotes() {
         updateCount();
       });
       const info = node('span');
-      info.append(node('strong', n.title || L('Nòt san tit', 'Note sans titre')), node('small', [dateLabel(n.created_at), n.author_name].filter(Boolean).join(' · ')));
+      info.append(node('strong', n.title || L('Nòt san tit', 'Note sans titre')), node('small', [dateLabel(n.created_at), n.is_local_draft ? L('Bwouyon lokal', 'Brouillon local') : '', n.author_name].filter(Boolean).join(' · ')));
       label.append(check, info);
       section.append(label);
     }
@@ -282,7 +283,8 @@ async function init() {
   const courseResponse = await db.from('pran_not_courses').select('id, name').eq('user_id', user.id);
   if (courseResponse.error) throw courseResponse.error;
   courses = new Map((courseResponse.data || []).map((c) => [c.id, c.name]));
-  const loaded = [];
+  const localDrafts = getLocalStorageDrafts(new Map([...courses].map(([id, name]) => [id, { name }])));
+  const loaded = [...localDrafts];
   for (let start = 0; ; start += 100) {
     const { data, error } = await db.from('pran_not_notes')
       .select('id, title, course_id, created_at, status, content_text, content_html, raw_text, summary, structured')
