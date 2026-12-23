@@ -22,6 +22,7 @@ async function init() {
 
   const lang = getLang();
   if (lang === 'fr') {
+    document.getElementById('plans-eyebrow').textContent = 'SaaS · Paiement en Gourdes (MonCash / Natcash)';
     document.getElementById('plans-title').textContent = 'Choisissez le plan adapté à vos études';
     document.getElementById('plans-subtitle').textContent = 'Profitez de 7 jours d’essai gratuit. Passez au niveau supérieur avec PlopPlop.';
     document.getElementById('payments-history-title').textContent = 'Historique de mes paiements';

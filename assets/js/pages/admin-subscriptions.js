@@ -4,12 +4,26 @@
    ===================================================================== */
 import { initAdminPage } from './admin-common.js';
 import { db } from '../../supabase.js';
+import { getLang } from '../../i18n.js';
 import { esc, icons, toast } from '../../utils.js';
 
 let allSubs = [];
 
 async function init() {
   await initAdminPage('subscriptions');
+  const lang = getLang();
+  if (lang === 'fr') {
+    const h1 = document.querySelector('.admin-header h1');
+    const subP = document.querySelector('.admin-header p');
+    if (h1) h1.textContent = 'Gestion des Abonnements & Paiements';
+    if (subP) subP.textContent = 'Plans 250 / 500 / 1000 GDS · Essai 7 jours · PlopPlop';
+    const giftH2 = document.querySelector('#gift-plan-form')?.previousElementSibling;
+    if (giftH2) giftH2.textContent = '🎁 Offrir un Plan Gratuit (Cadeau)';
+    const giftBtn = document.getElementById('gift-submit-btn');
+    if (giftBtn) giftBtn.textContent = 'Offrir le Plan';
+    const searchEl = document.getElementById('sub-search');
+    if (searchEl) searchEl.placeholder = 'Rechercher par email ou nom...';
+  }
   await loadData();
 
   document.getElementById('sub-search')?.addEventListener('input', (e) => {
