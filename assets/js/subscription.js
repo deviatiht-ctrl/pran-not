@@ -25,6 +25,40 @@ export async function getMySubscription(forceRefresh = false) {
     console.warn('[subscription] fetch error:', error.message);
     return null;
   }
+
+  // Les administrateurs ont un plan illimité par défaut
+  const { data: adminRow } = await db
+    .from('pran_not_admin_users')
+    .select('email')
+    .eq('email', session.user.email)
+    .maybeSingle();
+
+  if (adminRow) {
+    _cachedSub = {
+      ...(data || {}),
+      user_id: session.user.id,
+      plan_id: 'vip',
+      status: 'active',
+      is_admin_unlimited: true,
+      plan: {
+        id: 'vip',
+        name_ht: 'Admin Ilimite',
+        name_fr: 'Admin Illimité',
+        price_gds: 0,
+        limits: {
+          max_notes_per_month: -1,
+          max_courses: -1,
+          allow_audio_record: true,
+          allow_board_ocr: true,
+          allow_ai_tutor: true,
+          allow_live_share: true,
+          ai_daily_quota: 9999,
+        },
+      },
+    };
+    return _cachedSub;
+  }
+
   _cachedSub = data;
   return data;
 }

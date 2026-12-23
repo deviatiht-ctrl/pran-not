@@ -12,9 +12,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
-<body class="admin-layout">
-  <aside id="admin-sidebar" class="admin-sidebar"></aside>
-  <main class="admin-main">
+<body>
+  <div class="admin-shell">
+    <aside id="admin-sidebar" class="admin-sidebar"></aside>
+    <main id="main" class="admin-main">
     <div class="admin-header">
       <div>
         <h1 style="margin:0;">Jesyon Abònman & Peman</h1>
@@ -66,6 +67,7 @@
       <div id="admin-payments-table" style="overflow-x:auto;">Chajman...</div>
     </section>
   </main>
+  </div>
 
   <script type="module" src="../../assets/js/pages/admin-subscriptions.js"></script>
 </body>
