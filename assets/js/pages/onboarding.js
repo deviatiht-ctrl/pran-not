@@ -164,9 +164,8 @@ function renderStep() {
     }
     if (step === 1) {
       const name = document.getElementById('onb-name')?.value?.trim() || '';
-      const uni = document.getElementById('onb-uni')?.value?.trim() || '';
       const rawWa = document.getElementById('onb-whatsapp')?.value?.trim() || '';
-      if (!name || !uni || !rawWa) {
+      if (!name || !rawWa) {
         toast(t('errors.required'), 'warning');
         return;
       }
@@ -206,7 +205,7 @@ function renderStep() {
       await readyPromise;
       const fullName = document.getElementById('onb-name')?.value?.trim() || '';
       let university = document.getElementById('onb-uni')?.value?.trim() || '';
-      if (!fullName || !university) {
+      if (!fullName) {
         step = 1;
         renderStep();
         toast(t('errors.required'), 'warning');
@@ -238,7 +237,7 @@ function renderStep() {
 
       const profilePayload = {
         full_name: fullName,
-        ...universityPatch(university, await uniListPromise),
+        ...(university ? universityPatch(university, await uniListPromise) : { university: null, university_id: null }),
         faculty_id: facultyId,
         level,
         language: prefLang,

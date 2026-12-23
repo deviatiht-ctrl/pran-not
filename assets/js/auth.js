@@ -208,12 +208,7 @@ function applyPreferences(profile) {
  * Hors-ligne ou réseau lent : démarre immédiatement avec le profil en cache.
  * @returns {Promise<{session, user, profile}>}
  */
-const isUniversityPlaceholder = (value) => {
-  const normalized = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  return !normalized || ['papresize', 'pasprecise', 'nonprecise', 'universitenonprecisee', 'inivesite', 'inivsite', 'universite', 'university', 'unknown', 'inconnue', 'none', 'autre', 'other', 'na', 'null', 'sansuniversite'].includes(normalized);
-};
-
-export async function requireAuth({ requireOnboarded = true, requireUniversity = true } = {}) {
+export async function requireAuth({ requireOnboarded = true } = {}) {
   const session = await getSession();
   if (!session) {
     const next = encodeURIComponent(location.pathname + location.search);
@@ -256,21 +251,6 @@ export async function requireAuth({ requireOnboarded = true, requireUniversity =
   if (requireOnboarded && profile && !profile.onboarded) {
     location.replace(appUrl('onboarding.html'));
     throw new Error('redirect_onboarding');
-  }
-
-  // Etidyan ki poko gen yon antre katalòg verifye a dwe konfime/ajoute lekòl li
-  // anvan li sèvi ak rezo a. Rafrechi pwofil la pou pa bloke yon ansyen cache.
-  if (requireOnboarded && requireUniversity && profile?.onboarded && navigator.onLine && !session.user?.is_offline_guest) {
-    let universityProfile = profile;
-    if (!profile.university_id || isUniversityPlaceholder(profile.university)) {
-      try { universityProfile = await getProfile(true) || profile; } catch { /* montre ekran obligatwa a si koneksyon an retabli */ }
-    }
-    if (!universityProfile?.university_id || isUniversityPlaceholder(universityProfile.university)) {
-      const next = encodeURIComponent(location.pathname + location.search);
-      location.replace(appUrl(`pages/university-required.html?next=${next}`));
-      throw new Error('university_required');
-    }
-    profile = universityProfile;
   }
 
   applyPreferences(profile);
