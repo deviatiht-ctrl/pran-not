@@ -1,0 +1,42 @@
+/* Subscription administration layout */
+.sub-hero {
+  display:flex; align-items:center; justify-content:space-between; gap:1rem;
+  padding:clamp(1.4rem,3vw,2.4rem); margin-bottom:1.8rem; border-radius:20px;
+  background:radial-gradient(ellipse at 95% 0%,#42659a 0,transparent 42%),linear-gradient(120deg,#172747,#294678);
+  color:#fff;
+}
+.sub-eyebrow,.sub-section-title>span { font-size:.72rem; font-weight:800; letter-spacing:.12em; }
+.sub-eyebrow { color:#ffc58c; }
+.sub-hero h1 { margin:.35rem 0; font-size:clamp(1.8rem,3.7vw,2.8rem); line-height:1.15; }
+.sub-hero p { margin:.35rem 0 0; color:#e0e8f8; }
+.sub-hero-link { flex-shrink:0; background:#ffcf99; color:#172747; border-radius:10px; padding:.7rem 1rem; font-weight:750; text-decoration:none; }
+.sub-section { margin-bottom:1.7rem; }
+.sub-section-title { margin-bottom:1rem; }
+.sub-section-title>span { color:#b54d1b; }
+.sub-section-title h2 { margin:.15rem 0; font-size:clamp(1.2rem,2vw,1.55rem); }
+.sub-section-title p { margin:.2rem 0 0; color:var(--text-muted,#64748b); }
+.sub-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:.85rem; }
+.sub-kpis>.card { border-radius:15px; border-top:3px solid #5476ad; box-shadow:0 4px 18px #1727470a; }
+.sub-kpis>.card:nth-child(2) { border-top-color:#2e8663; }
+.sub-kpis>.card:nth-child(3) { border-top-color:#dc792e; }
+.sub-kpis>.card:nth-child(4) { border-top-color:#8062b8; }
+.sub-panel { padding:clamp(1rem,2.5vw,1.6rem); margin-bottom:1rem; border-radius:17px; }
+.sub-gift { border-left:4px solid #dc792e; }
+.sub-gift-form { display:grid; grid-template-columns:minmax(180px,2fr) minmax(130px,1fr) minmax(110px,1fr) auto; align-items:end; gap:.8rem; }
+.sub-gift-form label,.sub-search-label { display:block; margin-bottom:.3rem; font-weight:650; }
+.sub-gift-form .input,.sub-search-label .input { width:100%; }
+.sub-panel-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
+.sub-panel-head .sub-section-title { margin:0; }
+.sub-search-label { font-size:.8rem; min-width:190px; }
+.sub-panel table { width:100%; }
+.sub-panel :is(th,td) { white-space:nowrap; }
+@media(max-width:950px) {
+  .sub-gift-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:600px) {
+  .sub-hero,.sub-panel-head { align-items:flex-start; flex-direction:column; }
+  .sub-gift-form { grid-template-columns:1fr; }
+  .sub-search-label { width:100%; }
+  .sub-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .sub-kpis>.card { min-width:0; overflow-wrap:anywhere; }
+}

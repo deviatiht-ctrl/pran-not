@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../../assets/css/main.css">
   <link rel="stylesheet" href="../../assets/css/components.css">
   <link rel="stylesheet" href="../../assets/css/admin.css">
+  <link rel="stylesheet" href="../../assets/css/admin-subscriptions-design.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
@@ -16,23 +17,28 @@
   <div class="admin-shell">
     <aside id="admin-sidebar" class="admin-sidebar"></aside>
     <main id="main" class="admin-main">
-    <div class="admin-header">
+    <div class="admin-header sub-hero">
       <div>
-        <h1 style="margin:0;">Jesyon Abònman & Peman</h1>
-        <p class="muted text-sm" style="margin:4px 0 0;">Plan 250 / 500 / 1000 GDS · Esè 7 jou · PlopPlop</p>
+        <span class="sub-eyebrow">ADMINISTRASYON · ABÒNMAN</span>
+        <h1>Jesyon Abònman &amp; Peman</h1>
+        <p>Swiv plan yo, abònman etidyan yo ak dènye peman yo nan yon sèl espas.</p>
       </div>
+      <a class="sub-hero-link" href="../../pages/plans.html">Gade plan etidyan yo ↗</a>
     </div>
 
-    <section id="admin-sub-kpis" class="grid-4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--sp-4);margin-bottom:var(--sp-6);"></section>
+    <section class="sub-section" aria-label="Rezime abònman">
+      <div class="sub-section-title"><span>01 · REZIME</span><h2>Apèsi sou abònman yo</h2></div>
+      <div id="admin-sub-kpis" class="sub-kpis"></div>
+    </section>
 
-    <section class="card" style="padding:var(--sp-5);margin-bottom:var(--sp-6);">
-      <h2 style="margin:0 0 var(--sp-3);font-size:1.1rem;">🎁 Ofri yon Plan Gratis (Kado)</h2>
-      <form id="gift-plan-form" style="display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:flex-end;">
-        <div style="flex:2;min-width:220px;">
+    <section class="card sub-panel sub-gift">
+      <div class="sub-section-title"><span>02 · KADO</span><h2>Ofri yon plan gratis</h2><p>Chwazi etidyan an, plan an ak dire kado a.</p></div>
+      <form id="gift-plan-form" class="sub-gift-form">
+        <div>
           <label class="text-xs muted" for="gift-email">Email itilizatè a</label>
           <input type="email" id="gift-email" class="input" required placeholder="etidyan@exemple.com">
         </div>
-        <div style="flex:1;min-width:150px;">
+        <div>
           <label class="text-xs muted" for="gift-plan">Plan</label>
           <select id="gift-plan" class="input">
             <option value="pro">Etidyan Pro (500 GDS)</option>
@@ -40,7 +46,7 @@
             <option value="starter">Esansyèl (250 GDS)</option>
           </select>
         </div>
-        <div style="flex:1;min-width:130px;">
+        <div>
           <label class="text-xs muted" for="gift-days">Dire (jou)</label>
           <select id="gift-days" class="input">
             <option value="30">30 jou (1 mwa)</option>
@@ -54,16 +60,16 @@
       </form>
     </section>
 
-    <section class="card" style="padding:var(--sp-5);margin-bottom:var(--sp-6);">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-4);">
-        <h2 style="margin:0;font-size:1.1rem;">Abònman Itilizatè yo</h2>
-        <input type="search" id="sub-search" class="input" placeholder="Chèche pa email oswa non..." style="max-width:260px;">
+    <section class="card sub-panel">
+      <div class="sub-panel-head">
+        <div class="sub-section-title"><span>03 · ITILIZATÈ</span><h2>Abònman itilizatè yo</h2></div>
+        <label class="sub-search-label">Chèche <input type="search" id="sub-search" class="input" placeholder="Email oswa non…"></label>
       </div>
       <div id="admin-subs-table" style="overflow-x:auto;">Chajman...</div>
     </section>
 
-    <section class="card" style="padding:var(--sp-5);">
-      <h2 style="margin:0 0 var(--sp-4);font-size:1.1rem;">Dènye Peman PlopPlop yo</h2>
+    <section class="card sub-panel">
+      <div class="sub-section-title"><span>04 · PEMAN</span><h2>Dènye peman PlopPlop yo</h2></div>
       <div id="admin-payments-table" style="overflow-x:auto;">Chajman...</div>
     </section>
   </main>
