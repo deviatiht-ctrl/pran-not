@@ -50,8 +50,15 @@ export const FALLBACK_UNIVERSITIES = [
 export async function loadUniversities() {
   if (cache) return cache;
   try {
-    const { data, error } = await window.db.from('pran_not_universities')
+    let { data, error } = await window.db.from('pran_not_universities')
       .select('id, short_name, name, city, aliases').eq('is_active', true).order('position');
+    if (error) {
+      // The picker only needs the identifier and name to save an existing choice.
+      const basic = await window.db.from('pran_not_universities')
+        .select('id, short_name, name').eq('is_active', true).order('position');
+      data = basic.data;
+      error = basic.error;
+    }
     if (error) throw error;
     cache = data || [];
   } catch {

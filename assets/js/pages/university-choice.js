@@ -42,8 +42,32 @@ let copy = copies.ht;
 let universities = null;
 let userProfile = null;
 let entries = [];
+let selectedUniversity = null;
 
-function updateSelection(name) {
+function resolveUniversity(name, list = universities) {
+  if (!Array.isArray(list)) return null;
+  return matchUniversity(name, list) || list.find((u) =>
+    canonical(u.name) === canonical(name) ||
+    (u.short_name && normalize(u.short_name) === normalize(name))
+  ) || null;
+}
+
+async function persistUniversityChoice(name, known) {
+  if (known?.id) {
+    try {
+      const updated = await updateProfile({ university: known.name, university_id: known.id });
+      if (updated?.university_id) return { id: updated.university_id, name: updated.university };
+    } catch { /* The existing registration flow can also save the choice. */ }
+  }
+  const { data, error } = await window.db.rpc('pran_not_choose_university', { p_name: known?.name || name });
+  if (error) throw error;
+  const saved = Array.isArray(data) ? data[0] : data;
+  if (!saved?.id || !saved?.name) throw new Error('university_not_saved');
+  return saved;
+}
+
+function updateSelection(name, university = null) {
+  selectedUniversity = university || resolveUniversity(name);
   value.value = name;
   selection.textContent = name ? `${copy.chosen} · ${name}` : copy.empty;
   button.disabled = !name;
@@ -61,7 +85,7 @@ function buildEntries() {
     const key = canonical(u.name);
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push({ name: u.name, short: u.short_name, label: universityLabel(u) });
+    result.push({ name: u.name, short: u.short_name, label: universityLabel(u), university: u });
   }
   for (const name of FALLBACK_UNIVERSITIES) {
     const key = canonical(name);
@@ -96,7 +120,7 @@ function renderCatalog() {
     radio.className = 'uni-option-radio';
     radio.setAttribute('aria-hidden', 'true');
     pick.append(mark, name, radio);
-    pick.addEventListener('click', () => updateSelection(entry.name));
+    pick.addEventListener('click', () => updateSelection(entry.name, entry.university));
     row.append(pick);
     options.append(row);
   }
@@ -131,8 +155,8 @@ function renderCatalog() {
   });
   loadUniversities().then((list) => {
     universities = list;
-    const match = matchUniversity(value.value, list);
-    if (match) updateSelection(match.name);
+    const match = resolveUniversity(value.value, list);
+    if (match) updateSelection(match.name, match);
     renderCatalog();
   });
   const { profile } = await requireAuth({ requireUniversity: false });
@@ -144,14 +168,12 @@ function renderCatalog() {
     if (name.length < 3 || isPlaceholder(name)) { showError(copy.invalid); return; }
     setLoading(button, true);
     try {
-      const { data, error } = await window.db.rpc('pran_not_choose_university', { p_name: name });
-      let saved = Array.isArray(data) ? data[0] : data;
-      if (error) {
-        const known = matchUniversity(name, universities);
-        if (!known) throw error;
-        const updated = await updateProfile({ university: known.name, university_id: known.id });
-        saved = { id: updated.university_id, name: updated.university };
+      let known = selectedUniversity || resolveUniversity(name);
+      if (!known && !universities) {
+        universities = await loadUniversities();
+        known = resolveUniversity(name);
       }
+      const saved = await persistUniversityChoice(name, known);
       if (!saved?.id) throw new Error('university_not_saved');
       try {
         const cached = JSON.parse(localStorage.getItem('prannot.profile') || '{}');
