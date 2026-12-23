@@ -1,0 +1,238 @@
+/* =====================================================================
+   PRAN NÒT - plans.css
+   Design SaaS moderne pour les plans d'abonnement (250 / 500 / 1000 GDS)
+   ===================================================================== */
+.plans-hero {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto var(--sp-6);
+}
+
+.plans-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+  color: var(--c-accent);
+  margin-bottom: var(--sp-3);
+}
+
+.plans-hero h1 {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--sp-2);
+}
+
+.plans-status-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  margin-bottom: var(--sp-6);
+  box-shadow: var(--shadow-sm);
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-5);
+  align-items: stretch;
+  margin-bottom: var(--sp-8);
+}
+
+.plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-6);
+  border-radius: var(--r-xl, 20px);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.plan-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg, 0 18px 40px rgba(0, 0, 0, 0.12));
+}
+
+.plan-card--popular {
+  border: 2px solid var(--c-accent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c-accent) 7%, var(--c-surface)) 0%,
+    var(--c-surface) 45%
+  );
+}
+
+.plan-popular-badge {
+  position: absolute;
+  top: -13px;
+  right: 20px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--c-accent);
+  color: #fff;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+
+.plan-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.plan-tagline {
+  font-size: 0.88rem;
+  color: var(--c-text-muted);
+  margin: 0 0 var(--sp-4);
+  min-height: 2.4em;
+}
+
+.plan-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: var(--sp-5);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.plan-price {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.plan-currency {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--c-accent);
+}
+
+.plan-period {
+  font-size: 0.85rem;
+  color: var(--c-text-muted);
+}
+
+.plan-features {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--sp-6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.plan-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.plan-features li.is-locked {
+  color: var(--c-text-muted);
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+.plan-feat-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.plan-feat-icon--ok {
+  color: var(--c-success, #16a34a);
+}
+
+.plan-feat-icon--no {
+  color: var(--c-error, #dc2626);
+}
+
+.plan-cta {
+  width: 100%;
+  justify-content: center;
+  padding: 12px 18px;
+  font-weight: 700;
+  border-radius: var(--r-md);
+}
+
+/* Bannière d'essai globale */
+.sub-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  margin-bottom: var(--sp-4);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+}
+
+.sub-banner--info {
+  border-color: color-mix(in srgb, var(--c-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--c-accent) 8%, var(--c-surface));
+}
+
+.sub-banner--warn {
+  border-color: color-mix(in srgb, #f59e0b 50%, transparent);
+  background: color-mix(in srgb, #f59e0b 10%, var(--c-surface));
+}
+
+.sub-banner--danger {
+  border-color: color-mix(in srgb, #ef4444 50%, transparent);
+  background: color-mix(in srgb, #ef4444 10%, var(--c-surface));
+}
+
+.sub-banner-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sub-banner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+}
+
+.sub-banner-text {
+  font-size: 0.88rem;
+}
+
+.payments-history-card {
+  padding: var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+}

@@ -23,6 +23,7 @@ export async function initAdminPage(activeKey) {
     const links = [
       { key: 'overview', href: 'pages/admin/dashboard.html', ic: 'layout-dashboard', label: t('admin.nav_overview') },
       { key: 'users', href: 'pages/admin/users.html', ic: 'users', label: t('admin.nav_users') },
+      { key: 'subscriptions', href: 'pages/admin/subscriptions.html', ic: 'credit-card', label: getLang() === 'fr' ? 'Abonnements' : 'Abònman' },
       { key: 'student-stats', href: 'pages/admin/student-stats.html', ic: 'chart-no-axes-combined', label: getLang() === 'fr' ? 'Statistiques étudiants' : 'Statistik etidyan' },
       { key: 'content', href: 'pages/admin/content.html', ic: 'flag', label: t('admin.nav_content') },
       { key: 'feedback', href: 'pages/admin/feedback.html', ic: 'star', label: t('admin.nav_feedback') },

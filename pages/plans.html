@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ht" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Plan & Abònman — Pran Nòt</title>
+  <link rel="icon" href="../assets/icons/icon-nav.png">
+  <link rel="stylesheet" href="../assets/css/variables.css">
+  <link rel="stylesheet" href="../assets/css/main.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/navbar.css">
+  <link rel="stylesheet" href="../assets/css/mobile-nav.css">
+  <link rel="stylesheet" href="../assets/css/plans.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+  <header id="app-navbar"></header>
+
+  <main class="container page-content">
+    <section class="plans-hero">
+      <span class="plans-hero-eyebrow" id="plans-eyebrow">SaaS · Peman an Goud (MonCash / Natcash)</span>
+      <h1 id="plans-title">Chwazi plan ki adapte ak etid ou</h1>
+      <p class="muted" id="plans-subtitle">Kòmanse ak 7 jou esè gratis. Amelyore nenpòt lè ak PlopPlop.</p>
+    </section>
+
+    <div id="sub-status-card" class="plans-status-card">
+      <div class="muted">Chajman estati abònman w lan...</div>
+    </div>
+
+    <div id="plans-grid" class="plans-grid"></div>
+
+    <section class="payments-history-card">
+      <h2 style="font-size:1.1rem;margin:0 0 var(--sp-3);" id="payments-history-title">Istorik peman mwen yo</h2>
+      <div id="payments-history-body" class="muted text-sm">Chajman...</div>
+    </section>
+  </main>
+
+  <script type="module" src="../assets/js/pages/plans.js"></script>
+</body>
+</html>

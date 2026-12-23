@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ht" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Admin · Abònman — Pran Nòt</title>
+  <link rel="icon" href="../../assets/icons/icon-nav.png">
+  <link rel="stylesheet" href="../../assets/css/variables.css">
+  <link rel="stylesheet" href="../../assets/css/main.css">
+  <link rel="stylesheet" href="../../assets/css/components.css">
+  <link rel="stylesheet" href="../../assets/css/admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body class="admin-layout">
+  <aside id="admin-sidebar" class="admin-sidebar"></aside>
+  <main class="admin-main">
+    <div class="admin-header">
+      <div>
+        <h1 style="margin:0;">Jesyon Abònman & Peman</h1>
+        <p class="muted text-sm" style="margin:4px 0 0;">Plan 250 / 500 / 1000 GDS · Esè 7 jou · PlopPlop</p>
+      </div>
+    </div>
+
+    <section id="admin-sub-kpis" class="grid-4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--sp-4);margin-bottom:var(--sp-6);"></section>
+
+    <section class="card" style="padding:var(--sp-5);margin-bottom:var(--sp-6);">
+      <h2 style="margin:0 0 var(--sp-3);font-size:1.1rem;">🎁 Ofri yon Plan Gratis (Kado)</h2>
+      <form id="gift-plan-form" style="display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:flex-end;">
+        <div style="flex:2;min-width:220px;">
+          <label class="text-xs muted" for="gift-email">Email itilizatè a</label>
+          <input type="email" id="gift-email" class="input" required placeholder="etidyan@exemple.com">
+        </div>
+        <div style="flex:1;min-width:150px;">
+          <label class="text-xs muted" for="gift-plan">Plan</label>
+          <select id="gift-plan" class="input">
+            <option value="pro">Etidyan Pro (500 GDS)</option>
+            <option value="vip">Ekselans VIP (1000 GDS)</option>
+            <option value="starter">Esansyèl (250 GDS)</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:130px;">
+          <label class="text-xs muted" for="gift-days">Dire (jou)</label>
+          <select id="gift-days" class="input">
+            <option value="30">30 jou (1 mwa)</option>
+            <option value="90">90 jou (3 mwa)</option>
+            <option value="180">180 jou (6 mwa)</option>
+            <option value="365">365 jou (1 an)</option>
+            <option value="3650">Ilimite (10 an)</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" id="gift-submit-btn">Ofri Plan Kado</button>
+      </form>
+    </section>
+
+    <section class="card" style="padding:var(--sp-5);margin-bottom:var(--sp-6);">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-4);">
+        <h2 style="margin:0;font-size:1.1rem;">Abònman Itilizatè yo</h2>
+        <input type="search" id="sub-search" class="input" placeholder="Chèche pa email oswa non..." style="max-width:260px;">
+      </div>
+      <div id="admin-subs-table" style="overflow-x:auto;">Chajman...</div>
+    </section>
+
+    <section class="card" style="padding:var(--sp-5);">
+      <h2 style="margin:0 0 var(--sp-4);font-size:1.1rem;">Dènye Peman PlopPlop yo</h2>
+      <div id="admin-payments-table" style="overflow-x:auto;">Chajman...</div>
+    </section>
+  </main>
+
+  <script type="module" src="../../assets/js/pages/admin-subscriptions.js"></script>
+</body>
+</html>
