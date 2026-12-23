@@ -41,12 +41,12 @@
           <input id="required-university" name="university" type="hidden">
           <p class="uni-selection" id="uni-selection" aria-live="polite"></p>
           <div class="uni-required-error" id="uni-required-error" role="alert" hidden></div>
-          <button class="uni-submit" id="uni-required-submit" type="submit"><span id="uni-required-submit-label">Konfime inivèsite mwen</span><span aria-hidden="true">→</span></button>
+          <button class="uni-submit" id="uni-required-submit" type="submit" disabled><span id="uni-required-submit-label">Konfime inivèsite mwen</span><span aria-hidden="true">→</span></button>
         </div>
       </form>
     </section>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="../assets/js/pages/university-choice.js"></script>
+  <script src="../assets/vendor/supabase-2.49.1.js"></script>
+  <script type="module" src="../assets/js/pages/university-selection.js"></script>
 </body>
 </html>
