@@ -3,9 +3,9 @@
    Gestion des abonnements et paiements PlopPlop dans l'espace admin.
    ===================================================================== */
 import { initAdminPage } from './admin-common.js';
-import { db } from '../../supabase.js';
-import { getLang } from '../../i18n.js';
-import { esc, icons, toast } from '../../utils.js';
+import { db } from '../supabase.js';
+import { getLang } from '../i18n.js';
+import { esc, icons, toast } from '../utils.js';
 
 let allSubs = [];
 
