@@ -200,9 +200,31 @@ function openPaymentModal(plan, lang) {
         if (res.checkout_url) {
           root.querySelector('#pp-modal-step1').style.display = 'none';
           root.querySelector('#pp-modal-step2').style.display = 'block';
-          root.querySelector('#pp-iframe-wrap').innerHTML =
-            `<iframe src="${esc(res.checkout_url)}" style="width:100%;height:100%;border:0;" allow="payment"></iframe>`;
+          const popup = window.open(
+            res.checkout_url,
+            'plopplop_pay',
+            'width=520,height=700,menubar=no,toolbar=no,location=yes,status=no',
+          );
+          root.querySelector('#pp-iframe-wrap').innerHTML = `
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;gap:14px;">
+              <div style="font-size:1.05rem;font-weight:700;">
+                ${esc(lang === 'fr' ? 'Fenêtre de paiement ouverte' : 'Fenèt peman an louvri')}
+              </div>
+              <p class="muted text-sm" style="margin:0;max-width:340px;">
+                ${esc(lang === 'fr'
+                  ? 'Finalisez votre paiement dans la fenêtre sécurisée. Cette page se mettra à jour automatiquement.'
+                  : 'Fini peman w lan nan fenèt sekirize a. Paj sa a ap mete tèt li ajou otomatikman.')}
+              </p>
+              <a href="${esc(res.checkout_url)}" target="plopplop_pay" class="btn btn-primary">
+                ${esc(lang === 'fr' ? 'Rouvrir la fenêtre de paiement' : 'Relouvri fenèt peman an')}
+              </a>
+            </div>
+          `;
           root.querySelector('#pp-external-link').href = res.checkout_url;
+          if (!popup) {
+            window.location.href = res.checkout_url;
+            return;
+          }
         } else if (statusEl) {
           statusEl.innerHTML = `<strong>Ref: ${esc(res.reference)}</strong><br>${esc(res.gateway_warning || 'PlopPlop checkout URL non disponible.')}`;
         }
