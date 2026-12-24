@@ -2,6 +2,12 @@
    PRAN NÒT - plans.css
    Design SaaS moderne pour les plans d'abonnement (250 / 500 / 1000 GDS)
    ===================================================================== */
+.page-content {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4) var(--sp-8);
+}
+
 .plans-hero {
   text-align: center;
   max-width: 680px;

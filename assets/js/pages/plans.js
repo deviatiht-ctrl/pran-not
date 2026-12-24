@@ -5,7 +5,7 @@
 import { requireAuth } from '../auth.js';
 import { db } from '../supabase.js';
 import { getLang, applyI18n } from '../i18n.js';
-import { initNavbar } from '../navbar.js';
+import { initAppChrome } from '../navbar.js';
 import { esc, icon, icons, toast } from '../utils.js';
 import {
   getMySubscription,
@@ -17,7 +17,7 @@ import {
 
 async function init() {
   const auth = await requireAuth();
-  await initNavbar('plans');
+  await initAppChrome({ active: 'plans' });
   applyI18n(document);
 
   const lang = getLang();
