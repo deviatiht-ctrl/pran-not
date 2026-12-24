@@ -147,7 +147,7 @@ export function renderTrialBanner(container, sub) {
 }
 
 /** Lance un paiement PlopPlop via l'Edge Function plopplop-checkout. */
-export async function startPlopPlopCheckout(planId) {
+export async function startPlopPlopCheckout(planId, paymentMethod = 'moncash') {
   const { data: { session } } = await db.auth.getSession();
   if (!session?.access_token) throw new Error('Non connecté');
 
@@ -159,11 +159,12 @@ export async function startPlopPlopCheckout(planId) {
     },
     body: JSON.stringify({
       plan_id: planId,
+      payment_method: paymentMethod,
       return_url: `${window.location.origin}${appUrl('pages/plans.html')}`,
     }),
   });
 
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Erreur lors du paiement');
+  if (!res.ok) throw new Error(data.error || data.message || 'Erreur lors du paiement');
   return data;
 }

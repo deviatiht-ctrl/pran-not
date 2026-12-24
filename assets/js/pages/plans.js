@@ -6,7 +6,7 @@ import { requireAuth } from '../auth.js';
 import { db } from '../supabase.js';
 import { getLang, applyI18n } from '../i18n.js';
 import { initAppChrome } from '../navbar.js';
-import { esc, icon, icons, toast } from '../utils.js';
+import { esc, icon, icons, openModal, toast } from '../utils.js';
 import {
   getMySubscription,
   isTrialActive,
@@ -138,29 +138,96 @@ function renderPlansGrid(plans, sub, lang) {
   }).join('');
 
   grid.querySelectorAll('.plan-cta').forEach((btn) => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       const planId = btn.dataset.planId;
-      btn.disabled = true;
-      const origHtml = btn.innerHTML;
-      btn.innerHTML = `<span>${esc(lang === 'fr' ? 'Connexion PlopPlop...' : 'Koneksyon PlopPlop...')}</span>`;
+      const plan = plans.find((p) => p.id === planId);
+      if (plan) openPaymentModal(plan, lang);
+    });
+  });
+}
+
+function openPaymentModal(plan, lang) {
+  const planName = lang === 'fr' ? plan.name_fr : plan.name_ht;
+  const title = lang === 'fr'
+    ? `Payer ${planName} (${plan.price_gds} GDS)`
+    : `Peye ${planName} (${plan.price_gds} GDS)`;
+
+  const body = `
+    <div id="pp-modal-step1" class="stack-md">
+      <p class="muted text-sm" style="margin:0;">
+        ${esc(lang === 'fr' ? 'Choisissez votre méthode de paiement mobile :' : 'Chwazi metòd peman mobil ou a :')}
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <button type="button" class="btn btn-secondary pp-method-btn" data-method="moncash" style="padding:16px;justify-content:center;font-weight:700;border:2px solid #e11d48;color:#e11d48;">
+          MonCash
+        </button>
+        <button type="button" class="btn btn-secondary pp-method-btn" data-method="natcash" style="padding:16px;justify-content:center;font-weight:700;border:2px solid #2563eb;color:#2563eb;">
+          Natcash
+        </button>
+      </div>
+      <div id="pp-modal-status" class="text-sm muted" style="text-align:center;"></div>
+    </div>
+    <div id="pp-modal-step2" style="display:none;">
+      <div id="pp-iframe-wrap" style="width:100%;height:420px;border:1px solid var(--c-border);border-radius:12px;overflow:hidden;margin-bottom:10px;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="text-xs muted" id="pp-poll-status">
+          ${esc(lang === 'fr' ? 'En attente de confirmation automatique...' : 'Ap tann konfimasyon otomatik...')}
+        </span>
+        <a id="pp-external-link" href="#" target="_blank" rel="noopener" class="btn btn-xs btn-ghost">
+          ${esc(lang === 'fr' ? 'Ouvrir dans un nouvel onglet' : 'Ouvri nan yon lòt fenèt')}
+        </a>
+      </div>
+    </div>
+  `;
+
+  const modal = openModal({ title, body, size: 'md' });
+  const root = modal?.el || document;
+  let pollTimer = null;
+
+  root.querySelectorAll('.pp-method-btn').forEach((mBtn) => {
+    mBtn.addEventListener('click', async () => {
+      const method = mBtn.dataset.method;
+      const statusEl = root.querySelector('#pp-modal-status');
+      root.querySelectorAll('.pp-method-btn').forEach((b) => { b.disabled = true; });
+      if (statusEl) {
+        statusEl.textContent = lang === 'fr'
+          ? `Connexion à ${method.toUpperCase()}...`
+          : `Koneksyon ak ${method.toUpperCase()}...`;
+      }
+
       try {
-        const res = await startPlopPlopCheckout(planId);
+        const res = await startPlopPlopCheckout(plan.id, method);
         if (res.checkout_url) {
-          window.location.href = res.checkout_url;
-          return;
+          root.querySelector('#pp-modal-step1').style.display = 'none';
+          root.querySelector('#pp-modal-step2').style.display = 'block';
+          root.querySelector('#pp-iframe-wrap').innerHTML =
+            `<iframe src="${esc(res.checkout_url)}" style="width:100%;height:100%;border:0;" allow="payment"></iframe>`;
+          root.querySelector('#pp-external-link').href = res.checkout_url;
+        } else if (statusEl) {
+          statusEl.innerHTML = `<strong>Ref: ${esc(res.reference)}</strong><br>${esc(res.gateway_warning || 'Peman kreye, ap tann konfimasyon.')}`;
         }
-        toast(
-          lang === 'fr'
-            ? `Demande créée (Réf: ${res.reference}). ${res.gateway_warning || 'Finalisez le paiement via PlopPlop.'}`
-            : `Demann kreye (Ref: ${res.reference}). ${res.gateway_warning || 'Fini peman an sou PlopPlop.'}`,
-          'info',
-        );
+
+        // Polling otomatik chak 3 segonn pou konfime peman an
+        pollTimer = setInterval(async () => {
+          const { data: payRow } = await db
+            .from('pran_not_payments')
+            .select('status')
+            .eq('id', res.payment_id)
+            .maybeSingle();
+
+          if (payRow?.status === 'completed') {
+            clearInterval(pollTimer);
+            toast(lang === 'fr' ? 'Paiement confirmé ! Abonnement activé.' : 'Peman konfime! Abònman ou aktive.', 'success');
+            setTimeout(() => window.location.reload(), 1200);
+          } else if (payRow?.status === 'failed') {
+            clearInterval(pollTimer);
+            toast(lang === 'fr' ? 'Paiement échoué.' : 'Peman an echwe.', 'error');
+          }
+        }, 3000);
       } catch (err) {
         toast(err.message || 'Erreur', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
-        icons(btn);
+        root.querySelectorAll('.pp-method-btn').forEach((b) => { b.disabled = false; });
+        if (statusEl) statusEl.textContent = err.message || '';
       }
     });
   });
