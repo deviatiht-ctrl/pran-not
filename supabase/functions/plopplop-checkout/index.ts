@@ -1,10 +1,9 @@
-import { serve } from 'https://deno.land/std@0.208.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-import { corsHeaders, handleCors } from '../_shared/cors.ts';
+import { handleOptions, jsonResponse, errorResponse } from '../_shared/cors.ts';
 
-serve(async (req) => {
-  const cors = handleCors(req);
-  if (cors) return cors;
+Deno.serve(async (req) => {
+  const opt = handleOptions(req);
+  if (opt) return opt;
 
   try {
     const authHeader = req.headers.get('Authorization') || '';

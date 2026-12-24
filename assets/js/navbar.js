@@ -53,6 +53,27 @@ export async function initAppChrome({
   currentProfile = profile;
   initOffline();
 
+  // Mettre à jour le badge de plan en arrière-plan
+  getMySubscription().then((sub) => {
+    const badge = document.getElementById('nav-plan-badge');
+    if (!badge || !sub) return;
+    const l = getLang();
+    let label = '';
+    if (sub.is_admin_unlimited) {
+      label = l === 'fr' ? 'Admin Illimité' : 'Admin Ilimite';
+    } else if (isPaidActive(sub)) {
+      label = l === 'fr' ? (sub.plan?.name_fr || 'Actif') : (sub.plan?.name_ht || 'Aktif');
+    } else if (isTrialActive(sub)) {
+      const d = getDaysRemaining(sub);
+      label = l === 'fr' ? `Essai · ${d}j` : `Esè · ${d}j`;
+    } else {
+      label = l === 'fr' ? 'Passer Pro' : 'Chwazi Plan';
+      badge.className = 'badge badge-error';
+    }
+    badge.innerHTML = `${icon('sparkles')}<span>${esc(label)}</span>`;
+    icons(badge);
+  }).catch(() => {});
+
   const lang = getLang();
   const displayName = profile?.full_name || user?.email || t('common.student');
   const avatarText = initials(profile?.full_name, user?.email);
@@ -92,6 +113,9 @@ export async function initAppChrome({
       }).join('')}
     </div>
     <div class="nav-actions">
+      <a href="${pageHref('pages/plans.html')}" id="nav-plan-badge" class="badge badge-accent" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;padding:4px 10px;" title="${esc(lang === 'fr' ? 'Voir les plans' : 'Wè plan yo')}">
+        ${icon('sparkles')}<span>Plan</span>
+      </a>
       <button type="button" class="btn-icon" id="nav-search-btn" aria-label="${esc(t('nav.search'))}" title="${esc(t('nav.search'))} (Ctrl+K)">
         ${icon('search')}
       </button>
