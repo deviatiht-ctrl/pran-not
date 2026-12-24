@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
       return errorResponse('unauthorized', userErr?.message || 'Invalid token', 401);
     }
 
-    const { plan_id, return_url } = await req.json();
+    const { plan_id, payment_method = 'moncash', phone_number = '', tx_id = '' } = await req.json();
     if (!plan_id) {
       return errorResponse('bad_request', 'plan_id is required', 400);
     }
@@ -50,75 +50,27 @@ Deno.serve(async (req) => {
         plan_id: plan.id,
         amount_gds: plan.price_gds,
         currency: 'HTG',
-        provider: 'plopplop',
+        provider: String(payment_method).toLowerCase(),
         provider_reference: reference,
+        provider_tx_id: tx_id ? String(tx_id).trim() : null,
         status: 'pending',
-        metadata: { email: user.email, return_url: return_url || null },
+        metadata: {
+          email: user.email,
+          payment_method,
+          phone_number: phone_number || null,
+        },
       })
       .select()
       .single();
 
     if (payErr) throw payErr;
 
-    const clientId = Deno.env.get('PLOPPLOP_CLIENT_ID') || '';
-    const privateKey = Deno.env.get('PLOPPLOP_PRIVATE_KEY') || '';
-    const apiUrl = Deno.env.get('PLOPPLOP_API_URL') || 'https://paymplopplop.com/api/v1/payments';
-    const webhookUrl = `${supabaseUrl}/functions/v1/plopplop-webhook`;
-
-    let checkoutUrl: string | null = null;
-    let providerTxId: string | null = null;
-    let gatewayWarning: string | null = null;
-
-    if (clientId && privateKey) {
-      try {
-        const ppRes = await fetch(apiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Client-Id': clientId,
-            'X-Private-Key': privateKey,
-            'Authorization': `Bearer ${privateKey}`,
-          },
-          body: JSON.stringify({
-            client_id: clientId,
-            amount: plan.price_gds,
-            currency: 'HTG',
-            reference,
-            description: `Pran Not - ${plan.name_ht} (${plan.price_gds} GDS)`,
-            customer_email: user.email,
-            callback_url: webhookUrl,
-            return_url: return_url || `${req.headers.get('origin') || ''}/pages/plans.html?ref=${reference}`,
-            metadata: { user_id: user.id, plan_id: plan.id, payment_id: payment.id },
-          }),
-        });
-
-        const ppData = await ppRes.json().catch(() => ({}));
-        if (ppRes.ok) {
-          checkoutUrl = ppData.checkout_url || ppData.payment_url || ppData.url || ppData.data?.checkout_url || null;
-          providerTxId = ppData.transaction_id || ppData.id || ppData.data?.id || null;
-          if (providerTxId) {
-            await admin
-              .from('pran_not_payments')
-              .update({ provider_tx_id: String(providerTxId), metadata: { ...payment.metadata, gateway_response: ppData } })
-              .eq('id', payment.id);
-          }
-        } else {
-          gatewayWarning = ppData.message || ppData.error || `PlopPlop HTTP ${ppRes.status}`;
-        }
-      } catch (err) {
-        gatewayWarning = err instanceof Error ? err.message : 'PlopPlop gateway unreachable';
-      }
-    } else {
-      gatewayWarning = 'PLOPPLOP_CLIENT_ID / PLOPPLOP_PRIVATE_KEY not configured';
-    }
-
     return jsonResponse({
       payment_id: payment.id,
       reference,
       amount_gds: plan.price_gds,
-      checkout_url: checkoutUrl,
-      provider_tx_id: providerTxId,
-      gateway_warning: gatewayWarning,
+      payment_method,
+      status: 'pending',
     });
   } catch (err) {
     return errorResponse('internal_error', err instanceof Error ? err.message : 'Internal error', 500);
