@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
       return errorResponse('unauthorized', userErr?.message || 'Invalid token', 401);
     }
 
-    const { plan_id, payment_method = 'moncash', phone_number = '', tx_id = '' } = await req.json();
+    const { plan_id, payment_method = 'moncash' } = await req.json();
     if (!plan_id) {
       return errorResponse('bad_request', 'plan_id is required', 400);
     }
@@ -52,25 +52,56 @@ Deno.serve(async (req) => {
         currency: 'HTG',
         provider: String(payment_method).toLowerCase(),
         provider_reference: reference,
-        provider_tx_id: tx_id ? String(tx_id).trim() : null,
         status: 'pending',
-        metadata: {
-          email: user.email,
-          payment_method,
-          phone_number: phone_number || null,
-        },
+        metadata: { email: user.email, payment_method },
       })
       .select()
       .single();
 
     if (payErr) throw payErr;
 
+    const clientId = Deno.env.get('PLOPPLOP_CLIENT_ID') || '';
+    const apiUrl = 'https://plopplop.solutionip.app/api/paiement-marchand';
+
+    const ppRes = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: clientId,
+        refference_id: reference,
+        montant: plan.price_gds,
+        payment_method: String(payment_method).toLowerCase(),
+      }),
+    });
+
+    const ppData = await ppRes.json().catch(() => ({}));
+    if (!ppRes.ok || !ppData.status) {
+      return errorResponse(
+        'gateway_error',
+        ppData.message || ppData.error || `PlopPlop HTTP ${ppRes.status}`,
+        502,
+      );
+    }
+
+    const checkoutUrl = ppData.url || null;
+    const providerTxId = ppData.transaction_id ? String(ppData.transaction_id) : null;
+
+    if (providerTxId) {
+      await admin
+        .from('pran_not_payments')
+        .update({
+          provider_tx_id: providerTxId,
+          metadata: { ...payment.metadata, gateway_response: ppData },
+        })
+        .eq('id', payment.id);
+    }
+
     return jsonResponse({
       payment_id: payment.id,
       reference,
       amount_gds: plan.price_gds,
-      payment_method,
-      status: 'pending',
+      checkout_url: checkoutUrl,
+      provider_tx_id: providerTxId,
     });
   } catch (err) {
     return errorResponse('internal_error', err instanceof Error ? err.message : 'Internal error', 500);

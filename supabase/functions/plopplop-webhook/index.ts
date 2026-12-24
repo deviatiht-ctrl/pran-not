@@ -11,9 +11,10 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceKey);
 
     const payload = await req.json();
-    const reference = payload.reference || payload.provider_reference || payload.data?.reference;
-    const statusRaw = String(payload.status || payload.event || payload.data?.status || '').toLowerCase();
-    const txId = payload.transaction_id || payload.id || payload.data?.id || null;
+    const tx = payload.transaction || {};
+    const reference = tx.reference_id || payload.refference_id || payload.reference || payload.provider_reference;
+    const statusRaw = String(tx.new_status || tx.status || payload.trans_status || payload.status || '').toLowerCase();
+    const txId = tx.transaction_id || payload.transaction_id || payload.id || null;
 
     if (!reference) {
       return new Response(JSON.stringify({ error: 'Missing reference' }), {
@@ -35,7 +36,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const isSuccess = ['completed', 'paid', 'success', 'succeeded', 'approved'].includes(statusRaw);
+    const isSuccess = ['ok', 'completed', 'paid', 'success', 'succeeded', 'approved'].includes(statusRaw);
     const isFailed = ['failed', 'cancelled', 'canceled', 'rejected', 'expired'].includes(statusRaw);
 
     if (isSuccess && payment.status !== 'completed') {
