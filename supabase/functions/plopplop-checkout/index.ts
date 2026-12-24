@@ -1,23 +1,18 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { handleOptions, jsonResponse, errorResponse } from '../_shared/cors.ts';
+import { authenticateUser } from '../_shared/supabase.ts';
 
 Deno.serve(async (req) => {
   const opt = handleOptions(req);
   if (opt) return opt;
 
   try {
-    const authHeader = req.headers.get('Authorization') || '';
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnon = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const auth = await authenticateUser(req);
+    if ('error' in auth) return errorResponse(auth.error, 'Unauthorized', auth.status);
+    const { user } = auth;
 
-    const userClient = createClient(supabaseUrl, supabaseAnon, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: { user }, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !user) {
-      return errorResponse('unauthorized', 'Unauthorized', 401);
-    }
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
     const { plan_id, return_url } = await req.json();
     if (!plan_id) {
