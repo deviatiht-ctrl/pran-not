@@ -16,18 +16,12 @@ Deno.serve(async (req) => {
     });
     const { data: { user }, error: userErr } = await userClient.auth.getUser();
     if (userErr || !user) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return errorResponse('unauthorized', 'Unauthorized', 401);
     }
 
     const { plan_id, return_url } = await req.json();
     if (!plan_id) {
-      return new Response(JSON.stringify({ error: 'plan_id is required' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return errorResponse('bad_request', 'plan_id is required', 400);
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
@@ -40,10 +34,7 @@ Deno.serve(async (req) => {
       .single();
 
     if (planErr || !plan) {
-      return new Response(JSON.stringify({ error: 'Plan not found' }), {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return errorResponse('not_found', 'Plan not found', 404);
     }
 
     const { data: sub } = await admin
@@ -96,7 +87,7 @@ Deno.serve(async (req) => {
             amount: plan.price_gds,
             currency: 'HTG',
             reference,
-            description: `Pran Nòt - ${plan.name_ht} (${plan.price_gds} GDS)`,
+            description: `Pran Not - ${plan.name_ht} (${plan.price_gds} GDS)`,
             customer_email: user.email,
             callback_url: webhookUrl,
             return_url: return_url || `${req.headers.get('origin') || ''}/pages/plans.html?ref=${reference}`,
@@ -124,21 +115,15 @@ Deno.serve(async (req) => {
       gatewayWarning = 'PLOPPLOP_CLIENT_ID / PLOPPLOP_PRIVATE_KEY not configured';
     }
 
-    return new Response(
-      JSON.stringify({
-        payment_id: payment.id,
-        reference,
-        amount_gds: plan.price_gds,
-        checkout_url: checkoutUrl,
-        provider_tx_id: providerTxId,
-        gateway_warning: gatewayWarning,
-      }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    );
+    return jsonResponse({
+      payment_id: payment.id,
+      reference,
+      amount_gds: plan.price_gds,
+      checkout_url: checkoutUrl,
+      provider_tx_id: providerTxId,
+      gateway_warning: gatewayWarning,
+    });
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    );
+    return errorResponse('internal_error', err instanceof Error ? err.message : 'Internal error', 500);
   }
 });

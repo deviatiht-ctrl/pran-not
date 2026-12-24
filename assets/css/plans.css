@@ -50,10 +50,16 @@
 
 .plans-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: var(--sp-5);
   align-items: stretch;
   margin-bottom: var(--sp-8);
+}
+
+@media (min-width: 960px) {
+  .plans-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .plan-card {
