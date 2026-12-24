@@ -159,6 +159,13 @@ export async function startPlopPlopCheckout(planId, paymentMethod = 'moncash') {
     },
   });
 
-  if (error) throw new Error(error.message || 'Erreur lors du paiement');
+  if (error) {
+    let msg = error.message || 'Erreur lors du paiement';
+    try {
+      const body = await error.context?.json();
+      if (body?.message || body?.error) msg = body.message || body.error;
+    } catch {}
+    throw new Error(msg);
+  }
   return data;
 }
