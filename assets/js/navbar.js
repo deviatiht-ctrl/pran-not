@@ -12,6 +12,7 @@ import {
 import { askTutor } from './ai.js';
 import { initOffline, cacheGet, getQueueItems } from './offline.js';
 import { initPwaInstall } from './pwa.js';
+import { getMySubscription, isTrialActive, isPaidActive, getDaysRemaining } from './subscription.js';
 import { startNotificationMonitor, openNotificationsModal } from './notifications.js';
 import { initSiteAnalytics } from './analytics.js';
 import { openFeedbackModal, openUpdatePopupModal } from './feedback-ui.js';
