@@ -197,43 +197,15 @@ function openPaymentModal(plan, lang) {
 
       try {
         const res = await startPlopPlopCheckout(plan.id, method);
-        root.querySelector('#pp-modal-step1').style.display = 'none';
-        const step2 = root.querySelector('#pp-modal-step2');
-        step2.style.display = 'block';
-        step2.innerHTML = `
-          <div class="stack-md">
-            <div class="card" style="padding:14px;background:color-mix(in srgb, var(--c-accent) 8%, var(--c-surface));border:1px solid var(--c-accent);">
-              <div class="text-xs muted">${esc(lang === 'fr' ? 'Référence de paiement' : 'Referans peman')}</div>
-              <div style="font-weight:800;font-family:monospace;font-size:1rem;">${esc(res.reference)}</div>
-              <div class="text-sm" style="margin-top:6px;">
-                ${esc(lang === 'fr'
-                  ? `Envoyez ${plan.price_gds} GDS via ${method.toUpperCase()} puis confirmez ci-dessous :`
-                  : `Voye ${plan.price_gds} GDS sou ${method.toUpperCase()} epi konfime anba a :`)}
-              </div>
-            </div>
-            <div>
-              <label class="text-xs muted" for="pp-phone-input">${esc(lang === 'fr' ? 'Votre numéro' : 'Nimewo telefòn ou')}</label>
-              <input type="tel" id="pp-phone-input" class="input" placeholder="509 3XXX XXXX" required>
-            </div>
-            <div>
-              <label class="text-xs muted" for="pp-tx-input">${esc(lang === 'fr' ? 'ID de transaction (optionnel)' : 'ID Tranzaksyon (opsyonèl)')}</label>
-              <input type="text" id="pp-tx-input" class="input" placeholder="Ex: MC12345678">
-            </div>
-            <button type="button" id="pp-confirm-btn" class="btn btn-primary" style="width:100%;justify-content:center;">
-              ${esc(lang === 'fr' ? 'Confirmer le paiement' : 'Konfime Peman an')}
-            </button>
-          </div>
-        `;
-
-        step2.querySelector('#pp-confirm-btn')?.addEventListener('click', () => {
-          toast(
-            lang === 'fr'
-              ? `Paiement enregistré (${res.reference}). Validation en cours...`
-              : `Peman anrejistre (${res.reference}). Ap tann validasyon...`,
-            'success',
-          );
-          step2.querySelector('#pp-confirm-btn').disabled = true;
-        });
+        if (res.checkout_url) {
+          root.querySelector('#pp-modal-step1').style.display = 'none';
+          root.querySelector('#pp-modal-step2').style.display = 'block';
+          root.querySelector('#pp-iframe-wrap').innerHTML =
+            `<iframe src="${esc(res.checkout_url)}" style="width:100%;height:100%;border:0;" allow="payment"></iframe>`;
+          root.querySelector('#pp-external-link').href = res.checkout_url;
+        } else if (statusEl) {
+          statusEl.innerHTML = `<strong>Ref: ${esc(res.reference)}</strong><br>${esc(res.gateway_warning || 'PlopPlop checkout URL non disponible.')}`;
+        }
 
         // Polling otomatik chak 3 segonn pou konfime peman an
         pollTimer = setInterval(async () => {
