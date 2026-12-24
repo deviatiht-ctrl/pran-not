@@ -1,25 +1,27 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { handleOptions, jsonResponse, errorResponse } from '../_shared/cors.ts';
-import { authenticateUser } from '../_shared/supabase.ts';
 
 Deno.serve(async (req) => {
   const opt = handleOptions(req);
   if (opt) return opt;
 
   try {
-    const auth = await authenticateUser(req);
-    if ('error' in auth) return errorResponse(auth.error, 'Unauthorized', auth.status);
-    const { user } = auth;
-
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const admin = createClient(supabaseUrl, serviceKey);
+
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    if (!token) return errorResponse('unauthorized', 'Missing token', 401);
+
+    const { data: { user }, error: userErr } = await admin.auth.getUser(token);
+    if (userErr || !user) {
+      return errorResponse('unauthorized', userErr?.message || 'Invalid token', 401);
+    }
 
     const { plan_id, return_url } = await req.json();
     if (!plan_id) {
       return errorResponse('bad_request', 'plan_id is required', 400);
     }
-
-    const admin = createClient(supabaseUrl, serviceKey);
 
     const { data: plan, error: planErr } = await admin
       .from('pran_not_plans')
