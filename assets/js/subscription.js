@@ -151,20 +151,14 @@ export async function startPlopPlopCheckout(planId, paymentMethod = 'moncash') {
   const { data: { session } } = await db.auth.getSession();
   if (!session?.access_token) throw new Error('Non connecté');
 
-  const res = await fetch(`${FUNCTIONS_URL}/plopplop-checkout`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify({
+  const { data, error } = await db.functions.invoke('plopplop-checkout', {
+    body: {
       plan_id: planId,
       payment_method: paymentMethod,
       return_url: `${window.location.origin}${appUrl('pages/plans.html')}`,
-    }),
+    },
   });
 
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || data.message || 'Erreur lors du paiement');
+  if (error) throw new Error(error.message || 'Erreur lors du paiement');
   return data;
 }
