@@ -239,6 +239,12 @@ async function detectGoogleProvider() {
     return;
   }
 
+  db.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' && session) {
+      await redirectAfterAuth();
+    }
+  });
+
   detectGoogleProvider();
 
   document.getElementById('offline-access-btn')?.addEventListener('click', async () => {
