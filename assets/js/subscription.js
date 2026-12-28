@@ -141,7 +141,7 @@ export function renderTrialBanner(container, sub) {
         <span class="sub-banner-pill">${icon('sparkles')} ${esc(badgeText)}</span>
         <span class="sub-banner-text">${esc(msg)}</span>
       </div>
-      <a class="btn btn-sm btn-primary" href="${appUrl('pages/plans.html')}">${esc(cta)}</a>
+      <a class="btn btn-sm btn-primary sub-banner-cta" href="${appUrl('pages/plans.html')}">${esc(cta)} ${icon('arrow-right')}</a>
     </div>
   `;
 }

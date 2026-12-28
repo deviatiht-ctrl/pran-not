@@ -994,3 +994,60 @@ html[data-theme-mode="dark"] .toast {
 .reviews-summary { display: inline-flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 .reviews-summary strong { font-family: var(--font-display); font-size: var(--fs-xl); color: var(--c-navy); }
 .rating-bars-wide .rating-bar-row { grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) 40px; }
+
+
+/* Bannière d'abonnement attractive sur les pages */
+.sub-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)) 0%, var(--c-surface) 100%);
+  border: 1px solid color-mix(in srgb, var(--c-accent) 28%, var(--c-border));
+  box-shadow: 0 8px 24px rgba(15, 26, 48, 0.06);
+}
+.sub-banner-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  flex: 1;
+  min-width: 220px;
+}
+.sub-banner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--c-accent);
+  color: #fff;
+  white-space: nowrap;
+}
+.sub-banner-text {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--c-text);
+  line-height: 1.4;
+}
+.sub-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--c-accent) 30%, transparent);
+}
+.sub-banner--warn {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, var(--c-surface) 100%);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+.sub-banner--danger {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, var(--c-surface) 100%);
+  border-color: rgba(239, 68, 68, 0.3);
+}
