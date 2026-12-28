@@ -265,13 +265,22 @@ async function detectGoogleProvider() {
   });
 
   document.getElementById('google-btn')?.addEventListener('click', async () => {
+    const gBtn = document.getElementById('google-btn');
+    setLoading(gBtn, true);
     try {
       const { error } = await db.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: appUrl('pages/dashboard.html') },
+        options: {
+          redirectTo: appUrl('login.html'),
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'select_account',
+          },
+        },
       });
       if (error) throw error;
     } catch (err) {
+      setLoading(gBtn, false);
       toast(mapAuthError(err), 'error');
     }
   });
