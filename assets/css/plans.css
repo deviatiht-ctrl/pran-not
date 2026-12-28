@@ -15,8 +15,13 @@
 
 .plans-hero {
   text-align: center;
-  max-width: 680px;
+  max-width: 720px;
   margin: 0 auto var(--sp-6);
+  padding: var(--sp-6) var(--sp-5);
+  border-radius: var(--r-xl, 24px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent) 8%, var(--c-surface)) 0%, var(--c-surface) 100%);
+  border: 1px solid var(--c-border);
+  box-shadow: var(--shadow-sm);
 }
 
 .plans-hero-eyebrow {
@@ -49,8 +54,9 @@
   border-radius: var(--r-lg);
   background: var(--c-surface);
   border: 1px solid var(--c-border);
+  border-left: 4px solid var(--c-accent);
   margin-bottom: var(--sp-6);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md, var(--shadow-sm));
 }
 
 .plans-grid {
