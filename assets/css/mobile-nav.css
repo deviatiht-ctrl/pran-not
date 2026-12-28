@@ -6,7 +6,7 @@
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .mobile-nav {
     position: fixed; z-index: var(--z-nav);
     left: var(--mobile-nav-gap); right: var(--mobile-nav-gap);

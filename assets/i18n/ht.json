@@ -196,6 +196,11 @@
   "login": {
     "title": "Konekte sou Pran Nòt",
     "sub": "Kontinye etidye ak nòt, kat memwa ak titè IA ou yo.",
+    "hero_title": "Etidye pi entèlijan, pa pi di.",
+    "hero_sub": "Òganize tout nòt kou ou yo, revize ak kat memwa SM-2, epi jwenn èd titè IA nenpòt lè — menm san entènèt.",
+    "hero_feat_1": "Nòt klè pa matyè ak fakilte",
+    "hero_feat_2": "Kat memwa entèlijan (SM-2)",
+    "hero_feat_3": "Titè IA ki eksplike tout konsèp",
     "tab_password": "Konekte",
     "tab_signup": "Kreye kont",
     "email": "Imèl",

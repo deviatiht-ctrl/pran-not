@@ -5,7 +5,12 @@
 .page-content {
   max-width: 1120px;
   margin: 0 auto;
-  padding: var(--sp-6) var(--sp-4) var(--sp-8);
+  padding: calc(var(--sp-8) + 24px) var(--sp-4) calc(var(--mobile-nav-h, 72px) + var(--sp-8));
+}
+@media (max-width: 1024px) {
+  .page-content {
+    padding-top: var(--sp-6);
+  }
 }
 
 .plans-hero {

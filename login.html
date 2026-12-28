@@ -24,111 +24,303 @@
   <link rel="stylesheet" href="./assets/css/navbar.css?v=20261214">
   <link rel="stylesheet" href="./assets/css/components.css?v=20261214">
   <style>
+    .auth-shell {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    @media (min-width: 920px) {
+      .auth-shell {
+        grid-template-columns: minmax(340px, 44%) 1fr;
+      }
+    }
+
+    /* Left Brand Panel (desktop) */
+    .auth-brand-panel {
+      display: none;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(155deg, #1B2A4A 0%, #0F1A30 100%);
+      color: #fff;
+      padding: var(--sp-8) var(--sp-8);
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    @media (min-width: 920px) {
+      .auth-brand-panel { display: flex; }
+    }
+    .auth-brand-panel::before {
+      content: '';
+      position: absolute;
+      width: 420px;
+      height: 420px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(249, 115, 22, 0.22) 0%, transparent 70%);
+      top: -120px;
+      right: -120px;
+      pointer-events: none;
+    }
+    .auth-brand-panel::after {
+      content: '';
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.16) 0%, transparent 70%);
+      bottom: -100px;
+      left: -80px;
+      pointer-events: none;
+    }
+    .auth-brand-hero {
+      position: relative;
+      z-index: 1;
+      max-width: 380px;
+    }
+    .auth-brand-hero h2 {
+      font-size: 2rem;
+      line-height: 1.2;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: var(--sp-3);
+    }
+    .auth-brand-hero p {
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 0.95rem;
+      line-height: 1.55;
+      margin-bottom: var(--sp-6);
+    }
+    .auth-features {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .auth-feature-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.9);
+    }
+    .auth-feature-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #FB923C;
+      flex-shrink: 0;
+    }
+
+    /* Right Form Panel */
     .login-wrap {
       flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: var(--sp-8) var(--sp-4);
+      padding: var(--sp-5) var(--sp-4);
     }
     .login-card {
-      width: min(460px, 100%);
-      text-align: center;
+      width: min(430px, 100%);
+      padding: var(--sp-6);
+      text-align: left;
     }
-    .login-card .field { text-align: left; }
+    .login-card .field {
+      text-align: left;
+      margin-bottom: 14px;
+    }
     .login-card .alert { text-align: left; }
+
+    /* Fix segmented tabs to fill full width evenly */
+    .auth-tabs {
+      display: flex;
+      width: 100%;
+      margin-bottom: 18px;
+    }
+    .auth-tabs [role="tab"] {
+      flex: 1;
+      text-align: center;
+      justify-content: center;
+    }
+
+    /* Google button styling */
+    .btn-google {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      height: 46px;
+      padding: 0 18px;
+      border-radius: var(--radius-pill, 999px);
+      background: var(--surface, #fff);
+      color: var(--text, #0f172a);
+      border: 1px solid var(--border, #e2e8f0);
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-google:hover {
+      border-color: var(--border-strong, #cbd5e1);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      transform: translateY(-1px);
+    }
+
+    /* Action stack spacing */
+    .auth-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .btn-offline {
+      width: 100%;
+      height: 40px;
+      font-size: 0.85rem;
+      background: transparent;
+      border: 1px dashed var(--border, #cbd5e1);
+      color: var(--muted, #64748b);
+    }
+    .btn-offline:hover {
+      background: var(--surface-2, rgba(15, 23, 42, 0.03));
+      color: var(--text, #0f172a);
+      border-style: solid;
+    }
   </style>
 </head>
 <body>
-  <main class="login-wrap">
-    <div class="card login-card">
-      <div class="row-between mb-6">
-        <a class="nav-brand" href="./index.html" style="margin:0;">
-          <span class="nav-brand-mark"><img src="./assets/icons/icon-nav.png" alt=""></span>
-          <span>Pran N<span class="nav-brand-dot">ò</span>t</span>
-        </a>
-        <button type="button" class="nav-lang" id="login-lang-btn">HT</button>
-      </div>
+  <div class="auth-shell">
+    <aside class="auth-brand-panel" aria-hidden="true">
+      <a class="nav-brand" href="./index.html" style="margin:0;color:#fff;position:relative;z-index:1;">
+        <span class="nav-brand-mark"><img src="./assets/icons/icon-nav.png" alt=""></span>
+        <span>Pran N<span class="nav-brand-dot">ò</span>t</span>
+      </a>
 
-      <h1 style="font-size:1.75rem;" data-i18n="login.title">Konekte sou Pran Nòt</h1>
-      <p class="muted text-sm mb-6" data-i18n="login.sub"></p>
-
-      <div id="protocol-alert" class="alert alert-warning mb-4" hidden>
-        <div>
-          <strong>Sèvè HTTP obligatwa / Serveur HTTP requis</strong>
-          <div class="text-xs mt-1">Lanse sit la sou <code>http://localhost</code> oswa HTTPS pou koneksyon Supabase la mache.</div>
-        </div>
-      </div>
-      <script>if (window.location.protocol === 'file:') document.getElementById('protocol-alert').hidden = false;</script>
-
-      <div id="login-alert" class="alert alert-warning mb-4" hidden></div>
-
-      <div class="segmented mb-6" role="tablist" style="width:100%;justify-content:center;">
-        <button type="button" role="tab" aria-selected="true" data-mode="password" data-i18n="login.tab_password"></button>
-        <button type="button" role="tab" aria-selected="false" data-mode="signup" data-i18n="login.tab_signup"></button>
-      </div>
-
-      <form id="auth-form">
-        <div class="field" id="name-field" hidden>
-          <label for="full-name" data-i18n="login.full_name"></label>
-          <input class="input" id="full-name" type="text" autocomplete="name" placeholder="Jean-Baptiste Guerrier">
-        </div>
-
-        <div class="field">
-          <label for="email" data-i18n="login.email"></label>
-          <div class="input-group">
-            <i data-lucide="mail" aria-hidden="true"></i>
-            <input class="input" id="email" type="email" required autocomplete="email" placeholder="example@gmail.com">
+      <div class="auth-brand-hero">
+        <h2 data-i18n="login.hero_title">Etidye pi entèlijan, pa pi di.</h2>
+        <p data-i18n="login.hero_sub">Òganize tout nòt kou ou yo, revize ak kat memwa SM-2, epi jwenn èd titè IA nenpòt lè — menm san entènèt.</p>
+        <div class="auth-features">
+          <div class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="notebook-pen" style="width:18px;height:18px;"></i></span>
+            <span data-i18n="login.hero_feat_1">Nòt klè pa matyè ak fakilte</span>
+          </div>
+          <div class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="brain-circuit" style="width:18px;height:18px;"></i></span>
+            <span data-i18n="login.hero_feat_2">Kat memwa entèlijan (SM-2)</span>
+          </div>
+          <div class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="sparkles" style="width:18px;height:18px;"></i></span>
+            <span data-i18n="login.hero_feat_3">Titè IA ki eksplike tout konsèp</span>
           </div>
         </div>
+      </div>
 
-        <div class="field" id="password-field">
-          <label for="password" data-i18n="login.password"></label>
-          <div class="input-group has-trailing">
-            <i data-lucide="lock" aria-hidden="true"></i>
-            <input class="input" id="password" type="password" required autocomplete="current-password" minlength="6" placeholder="••••••••">
-            <button type="button" class="input-trailing" id="toggle-pass-btn" aria-label="Afiche modpas la">
-              <i data-lucide="eye" aria-hidden="true"></i>
-            </button>
-          </div>
-          <span class="hint" id="pass-hint" hidden data-i18n="login.password_hint"></span>
+      <div style="position:relative;z-index:1;font-size:0.8rem;color:rgba(255,255,255,0.55);">
+        © 2026 Pran Nòt · prannote.site
+      </div>
+    </aside>
+
+    <main class="login-wrap">
+      <div class="card login-card">
+        <div class="row-between mb-4">
+          <a class="nav-brand" href="./index.html" style="margin:0;">
+            <span class="nav-brand-mark"><img src="./assets/icons/icon-nav.png" alt=""></span>
+            <span>Pran N<span class="nav-brand-dot">ò</span>t</span>
+          </a>
+          <button type="button" class="nav-lang" id="login-lang-btn">HT</button>
         </div>
 
-        <div class="field" id="confirm-password-field" hidden>
-          <label for="confirm-password" data-i18n="login.confirm_password"></label>
-          <div class="input-group has-trailing">
-            <i data-lucide="lock" aria-hidden="true"></i>
-            <input class="input" id="confirm-password" type="password" autocomplete="new-password" minlength="6" placeholder="••••••••">
-            <button type="button" class="input-trailing" id="toggle-confirm-btn" aria-label="Afiche modpas la">
-              <i data-lucide="eye" aria-hidden="true"></i>
-            </button>
+        <h1 style="font-size:1.5rem;margin-bottom:4px;" data-i18n="login.title">Konekte sou Pran Nòt</h1>
+        <p class="muted text-sm mb-4" data-i18n="login.sub"></p>
+
+        <div id="protocol-alert" class="alert alert-warning mb-4" hidden>
+          <div>
+            <strong>Sèvè HTTP obligatwa / Serveur HTTP requis</strong>
+            <div class="text-xs mt-1">Lanse sit la sou <code>http://localhost</code> oswa HTTPS pou koneksyon Supabase la mache.</div>
           </div>
         </div>
+        <script>if (window.location.protocol === 'file:') document.getElementById('protocol-alert').hidden = false;</script>
 
-        <button type="submit" class="btn btn-primary btn-block btn-lg mt-2" id="submit-btn">
-          <span data-i18n="login.submit_login"></span>
+        <div id="login-alert" class="alert alert-warning mb-4" hidden></div>
+
+        <div class="segmented auth-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-mode="password" data-i18n="login.tab_password"></button>
+          <button type="button" role="tab" aria-selected="false" data-mode="signup" data-i18n="login.tab_signup"></button>
+        </div>
+
+        <button type="button" class="btn-google" id="google-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span data-i18n="login.google">Kontinye ak Google</span>
         </button>
 
-        <button type="button" class="btn btn-secondary btn-block mt-3" id="offline-access-btn">
-          <i data-lucide="wifi-off" aria-hidden="true"></i>
-          <span data-i18n="login.continue_offline"></span>
-        </button>
-      </form>
+        <div class="divider-text my-4" id="auth-divider"><span data-i18n="login.or">Oswa / Ou</span></div>
 
-      <div class="divider-text" id="auth-divider"><span data-i18n="login.or">Oswa / Ou</span></div>
+        <form id="auth-form">
+          <div class="field" id="name-field" hidden>
+            <label for="full-name" data-i18n="login.full_name"></label>
+            <div class="input-group">
+              <i data-lucide="user" aria-hidden="true"></i>
+              <input class="input" id="full-name" type="text" autocomplete="name" placeholder="Jean-Baptiste Guerrier">
+            </div>
+          </div>
 
-      <button type="button" class="btn btn-secondary btn-block btn-lg" id="google-btn">
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-        </svg>
-        <span data-i18n="login.google">Kontinye ak Google</span>
-      </button>
-    </div>
-  </main>
+          <div class="field">
+            <label for="email" data-i18n="login.email"></label>
+            <div class="input-group">
+              <i data-lucide="mail" aria-hidden="true"></i>
+              <input class="input" id="email" type="email" required autocomplete="email" placeholder="example@gmail.com">
+            </div>
+          </div>
+
+          <div class="field" id="password-field">
+            <label for="password" data-i18n="login.password"></label>
+            <div class="input-group has-trailing">
+              <i data-lucide="lock" aria-hidden="true"></i>
+              <input class="input" id="password" type="password" required autocomplete="current-password" minlength="6" placeholder="••••••••">
+              <button type="button" class="input-trailing" id="toggle-pass-btn" aria-label="Afiche modpas la">
+                <i data-lucide="eye" aria-hidden="true"></i>
+              </button>
+            </div>
+            <span class="hint" id="pass-hint" hidden data-i18n="login.password_hint"></span>
+          </div>
+
+          <div class="field" id="confirm-password-field" hidden>
+            <label for="confirm-password" data-i18n="login.confirm_password"></label>
+            <div class="input-group has-trailing">
+              <i data-lucide="lock" aria-hidden="true"></i>
+              <input class="input" id="confirm-password" type="password" autocomplete="new-password" minlength="6" placeholder="••••••••">
+              <button type="button" class="input-trailing" id="toggle-confirm-btn" aria-label="Afiche modpas la">
+                <i data-lucide="eye" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="auth-actions">
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="submit-btn">
+              <span data-i18n="login.submit_login"></span>
+            </button>
+
+            <button type="button" class="btn btn-offline" id="offline-access-btn">
+              <i data-lucide="wifi-off" aria-hidden="true"></i>
+              <span data-i18n="login.continue_offline"></span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>

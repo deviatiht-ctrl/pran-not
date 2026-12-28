@@ -196,6 +196,11 @@
   "login": {
     "title": "Connexion à Pran Nòt",
     "sub": "Retrouvez vos notes, flashcards et tuteur IA.",
+    "hero_title": "Étudiez plus intelligemment, pas plus dur.",
+    "hero_sub": "Organisez tous vos cours, révisez avec des flashcards SM-2 et profitez du tuteur IA à tout moment — même hors ligne.",
+    "hero_feat_1": "Notes structurées par matière et faculté",
+    "hero_feat_2": "Flashcards intelligentes (SM-2)",
+    "hero_feat_3": "Tuteur IA qui explique chaque concept",
     "tab_password": "Se connecter",
     "tab_signup": "Créer un compte",
     "email": "Email",

@@ -61,7 +61,7 @@
 .nav-pill.public .nav-links { justify-content: center; }
 
 /* Masquer sur mobile : la barre du bas prend le relais (sauf navbar publique) */
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .nav-pill { display: none; }
   .nav-pill.public {
     display: flex;
@@ -76,7 +76,7 @@
   .nav-pill.public .nav-actions .btn-primary { display: none; }
   .nav-pill.public .nav-actions .btn-sm { padding: 0 10px; min-height: 34px; font-size: var(--fs-xs); }
 }
-@media (max-width: 1180px) and (min-width: 769px) {
+@media (max-width: 1180px) and (min-width: 1025px) {
   .nav-link span { display: none; }
   .nav-link { padding: 0 10px; }
 }
@@ -91,7 +91,7 @@
 .mobile-top {
   display: none;
 }
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .mobile-top {
     position: sticky; top: 0; z-index: var(--z-nav);
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
