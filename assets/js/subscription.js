@@ -112,8 +112,10 @@ function sanitizePlanRow(row) {
     ...row,
     name_ht: cleanPlanField(row.name_ht, def.name_ht),
     name_fr: cleanPlanField(row.name_fr, def.name_fr),
-    description_ht: cleanPlanField(row.description_ht, def.description_ht),
-    description_fr: cleanPlanField(row.description_fr, def.description_fr),
+    tagline_ht: cleanPlanField(row.tagline_ht, def.tagline_ht),
+    tagline_fr: cleanPlanField(row.tagline_fr, def.tagline_fr),
+    description_ht: cleanPlanField(row.description_ht, def.description_ht || def.tagline_ht),
+    description_fr: cleanPlanField(row.description_fr, def.description_fr || def.tagline_fr),
     features_ht: cleanPlanField(row.features_ht, def.features_ht),
     features_fr: cleanPlanField(row.features_fr, def.features_fr),
   };
