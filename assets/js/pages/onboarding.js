@@ -1,6 +1,6 @@
 /* =====================================================================
    PRAN NÒT - pages/onboarding.js
-   Onboarding en 3 étapes : identité, faculté + niveau, préférences.
+   Onboarding en 4 étapes : identité, faculté + niveau, préférences, abonnement & essai gratuit.
    ===================================================================== */
 import '../supabase.js';
 import { requireAuth, updateProfile, appUrl } from '../auth.js';
@@ -8,10 +8,19 @@ import { t, getLang, setLang } from '../i18n.js';
 import { ensureFooter } from '../navbar.js';
 import { icons, icon, esc, toast, setLoading, pageEnter, normalizeWhatsAppPhone } from '../utils.js';
 import { attachUniversityPicker, universityPatch } from '../universities.js';
+import {
+  DEFAULT_PLANS,
+  fetchActivePlans,
+  getSavedSignupPlanChoice,
+  saveSignupPlanChoice,
+  clearSignupPlanChoice,
+} from '../subscription.js';
 
 const db = window.db;
 let step = 1;
-const TOTAL = 3;
+const TOTAL = 4;
+let plansList = DEFAULT_PLANS;
+let selectedPlan = getSavedSignupPlanChoice();
 
 const DEFAULT_FACULTIES = [
   { id: 'medecine', name_fr: 'Médecine', name_ht: 'Medsin', icon: 'stethoscope' },
@@ -28,16 +37,151 @@ const DEFAULT_FACULTIES = [
   { id: 'autre', name_fr: 'Autre', name_ht: 'Lòt fakilte', icon: 'layers' },
 ];
 
+function getDisplayLang() {
+  const checked = document.querySelector('input[name="language"]:checked')?.value;
+  return checked === 'fr' || checked === 'ht' ? checked : getLang();
+}
+
+function updateFinishBtnLabel() {
+  const finishSpan = document.querySelector('#finish-btn span');
+  if (!finishSpan) return;
+  if (selectedPlan === 'trial') {
+    const label = t('onboarding.finish_btn_trial');
+    finishSpan.textContent = label === 'onboarding.finish_btn_trial'
+      ? (getDisplayLang() === 'fr' ? 'Démarrer mon essai gratuit (7 jours)' : 'Kòmanse esè gratis 7 jou mwen')
+      : label;
+    return;
+  }
+  const chosen = plansList.find((p) => p.id === selectedPlan);
+  if (chosen) {
+    const label = t('onboarding.finish_btn_plan', { price: chosen.price_gds });
+    finishSpan.textContent = label === 'onboarding.finish_btn_plan'
+      ? (getDisplayLang() === 'fr' ? `Continuer vers le paiement (${chosen.price_gds} GDS)` : `Kontinye pou peye (${chosen.price_gds} GDS)`)
+      : label;
+  } else {
+    finishSpan.textContent = t('onboarding.finish_btn');
+  }
+}
+
+function renderOnboardingPlans() {
+  const container = document.getElementById('onb-plans-container');
+  if (!container) return;
+  const lang = getDisplayLang();
+  const isTrial = selectedPlan === 'trial';
+
+  const trialTitle = lang === 'fr' ? 'Essai gratuit 7 jours — Plan Pro' : 'Esè gratis 7 jou — Plan Pro';
+  const recBadge = lang === 'fr' ? 'Recommandé' : 'Rekòmande';
+  const noCommitBadge = lang === 'fr' ? 'Sans carte bancaire' : 'San kat labank';
+  const trialPeriod = lang === 'fr' ? 'pendant 7 jours' : 'pandan 7 jou';
+  const trialPerks = lang === 'fr'
+    ? [
+        'Notes et cours illimités',
+        'Enregistrement prof + Transcription IA',
+        'Photo tableau (OCR intelligent)',
+        'Tuteur IA personnel (60 req/jour)',
+      ]
+    : [
+        'Nòt ak kou ilimite',
+        'Anrejistreman pwofesè + Transkripsyon IA',
+        'Foto tablo (OCR entèlijan)',
+        'Titè IA pèsonèl (60 rekèt/jou)',
+      ];
+  const dividerLabel = lang === 'fr'
+    ? 'Ou choisissez un abonnement mensuel (MonCash / Natcash)'
+    : 'Oswa chwazi yon abònman chak mwa (MonCash / Natcash)';
+  const popLabel = lang === 'fr' ? 'Populaire' : 'Pi Popilè';
+  const perMonth = lang === 'fr' ? 'mois' : 'mwa';
+
+  const paidHtml = plansList.map((plan) => {
+    const name = lang === 'fr' ? plan.name_fr : plan.name_ht;
+    const tagline = lang === 'fr' ? plan.tagline_fr : plan.tagline_ht;
+    const features = (lang === 'fr' ? plan.features_fr : plan.features_ht) || [];
+    const checked = selectedPlan === plan.id;
+
+    const featuresHtml = features.map((feat) => {
+      const isLocked = /^(Pa gen|Pas d)/i.test(feat);
+      return `
+        <li class="${isLocked ? 'is-locked' : ''}">
+          <span class="onb-feat-icon ${isLocked ? 'onb-feat-icon--no' : 'onb-feat-icon--ok'}">
+            ${icon(isLocked ? 'x-circle' : 'check-circle-2')}
+          </span>
+          <span>${esc(feat)}</span>
+        </li>
+      `;
+    }).join('');
+
+    return `
+      <label class="onb-plan-card ${checked ? 'is-selected' : ''}" data-plan-choice="${esc(plan.id)}">
+        <input type="radio" name="onb_plan" value="${esc(plan.id)}" ${checked ? 'checked' : ''}>
+        ${plan.is_popular ? `<span class="onb-plan-pop">${esc(popLabel)}</span>` : ''}
+        <span class="onb-plan-check" aria-hidden="true">${icon('check')}</span>
+        <div class="onb-plan-name">${esc(name)}</div>
+        <p class="onb-plan-tagline">${esc(tagline)}</p>
+        <div class="onb-plan-price-row">
+          <span class="onb-plan-price">${esc(String(plan.price_gds))}</span>
+          <span class="onb-plan-currency">GDS</span>
+          <span class="onb-plan-period">/ ${esc(perMonth)}</span>
+        </div>
+        <ul class="onb-plan-features">${featuresHtml}</ul>
+      </label>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <label class="onb-plan-card onb-trial-card ${isTrial ? 'is-selected' : ''}" data-plan-choice="trial">
+      <input type="radio" name="onb_plan" value="trial" ${isTrial ? 'checked' : ''}>
+      <span class="onb-plan-check" aria-hidden="true">${icon('check')}</span>
+      <div class="onb-trial-left">
+        <div class="onb-trial-badges">
+          <span class="badge badge-accent">${icon('gift')} ${esc(recBadge)}</span>
+          <span class="badge badge-success">${esc(noCommitBadge)}</span>
+        </div>
+        <div class="onb-trial-title">${esc(trialTitle)}</div>
+        <ul class="onb-trial-perks">
+          ${trialPerks.map((p) => `<li>${icon('check-circle-2')}<span>${esc(p)}</span></li>`).join('')}
+        </ul>
+      </div>
+      <div class="onb-trial-right">
+        <div class="onb-trial-price">
+          <strong>0 GDS</strong>
+          <span>${esc(trialPeriod)}</span>
+        </div>
+      </div>
+    </label>
+
+    <div class="divider-text my-4"><span>${esc(dividerLabel)}</span></div>
+
+    <div class="onb-plans-grid">${paidHtml}</div>
+  `;
+
+  container.querySelectorAll('input[name="onb_plan"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      selectedPlan = radio.value;
+      saveSignupPlanChoice(selectedPlan);
+      container.querySelectorAll('.onb-plan-card').forEach((card) => {
+        card.classList.toggle('is-selected', card.dataset.planChoice === selectedPlan);
+      });
+      updateFinishBtnLabel();
+    });
+  });
+
+  icons(container);
+  updateFinishBtnLabel();
+}
+
 function renderStep() {
   document.querySelectorAll('[data-step]').forEach((sec) => {
     sec.hidden = Number(sec.dataset.step) !== step;
   });
+  const mainEl = document.querySelector('main.app-main.narrow');
+  if (mainEl) mainEl.classList.toggle('onb-main--wide', step === 4);
   const prevBtn = document.getElementById('prev-btn');
   const nextBtn = document.getElementById('next-btn');
   const finishBtn = document.getElementById('finish-btn');
   if (prevBtn) prevBtn.hidden = step === 1;
   if (nextBtn) nextBtn.hidden = step === TOTAL;
   if (finishBtn) finishBtn.hidden = step !== TOTAL;
+  if (step === TOTAL) updateFinishBtnLabel();
   const pct = Math.round((step / TOTAL) * 100);
   const label = document.getElementById('step-label');
   if (label) {
@@ -64,9 +208,20 @@ function renderStep() {
   let uniListPromise = Promise.resolve(null);
 
   const readyPromise = (async () => {
-    const { profile } = await requireAuth({ requireOnboarded: false });
+    const { user, profile } = await requireAuth({ requireOnboarded: false });
     ensureFooter();
     pageEnter();
+
+    // Charger les plans actifs depuis Supabase (repli statique)
+    plansList = await fetchActivePlans();
+    const validIds = new Set(['trial', ...plansList.map((p) => p.id)]);
+    const metaChoice = user?.user_metadata?.selected_plan;
+    if (!validIds.has(selectedPlan)) {
+      selectedPlan = validIds.has(metaChoice) ? metaChoice : 'trial';
+    } else if (selectedPlan === 'trial' && metaChoice && metaChoice !== 'trial' && validIds.has(metaChoice)) {
+      // Si l'utilisateur a confirmé son email sur un autre appareil, récupérer son choix
+      selectedPlan = metaChoice;
+    }
 
     const langBtn = document.getElementById('onb-lang-btn');
     if (langBtn) {
@@ -139,6 +294,7 @@ function renderStep() {
       if (!r.dataset.userTouched) r.checked = r.value === (profile?.language || getLang());
     });
 
+    renderOnboardingPlans();
     icons();
     ready = true;
     renderStep();
@@ -149,7 +305,10 @@ function renderStep() {
     e.currentTarget.dataset.userTouched = '1';
   });
   document.querySelectorAll('input[name="language"]').forEach((r) => {
-    r.addEventListener('change', () => { r.dataset.userTouched = '1'; });
+    r.addEventListener('change', () => {
+      r.dataset.userTouched = '1';
+      renderOnboardingPlans();
+    });
   });
 
   prevBtn?.addEventListener('click', () => {
@@ -263,7 +422,13 @@ function renderStep() {
       }
 
       try { await db.rpc('pran_not_record_activity'); } catch { /* ignore */ }
-      location.replace(appUrl('pages/dashboard.html'));
+      clearSignupPlanChoice();
+      const chosenPaid = selectedPlan !== 'trial' ? plansList.find((p) => p.id === selectedPlan) : null;
+      if (chosenPaid) {
+        location.replace(appUrl(`pages/plans.html?checkout=${encodeURIComponent(chosenPaid.id)}&from=onboarding`));
+      } else {
+        location.replace(appUrl('pages/dashboard.html'));
+      }
     } catch (err) {
       if (err?.message === 'redirect_login' || err?.message === 'banned') return;
       toast(err?.message || t('errors.generic'), 'error');

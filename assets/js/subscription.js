@@ -8,6 +8,127 @@ import { appUrl } from './auth.js';
 import { esc, icon } from './utils.js';
 
 let _cachedSub = null;
+let _cachedPlans = null;
+
+export const SIGNUP_PLAN_STORAGE_KEY = 'prannot.signup_plan_choice';
+
+export const DEFAULT_PLANS = [
+  {
+    id: 'starter',
+    name_ht: 'Esansyèl',
+    name_fr: 'Essentiel',
+    tagline_ht: 'Pou pran nòt pwòp chak jou',
+    tagline_fr: 'Pour prendre des notes propres chaque jour',
+    price_gds: 250,
+    duration_days: 30,
+    is_popular: false,
+    sort_order: 1,
+    features_ht: [
+      'Jiska 30 nòt pa mwa',
+      'Jiska 5 kou aktif',
+      'Flashcards & Quiz de baz',
+      'Ekspòtasyon PDF',
+      'Pa gen anrejistreman pwofesè',
+      'Pa gen foto tablo (OCR)',
+    ],
+    features_fr: [
+      "Jusqu'à 30 notes par mois",
+      "Jusqu'à 5 cours actifs",
+      'Flashcards & Quiz de base',
+      'Exportation PDF',
+      "Pas d'enregistrement professeur",
+      'Pas de photo tableau (OCR)',
+    ],
+  },
+  {
+    id: 'pro',
+    name_ht: 'Etidyan Pro',
+    name_fr: 'Étudiant Pro',
+    tagline_ht: 'Anrejistre pwofesè w + foto tablo ak AI',
+    tagline_fr: 'Enregistrez vos profs + photo tableau avec IA',
+    price_gds: 500,
+    duration_days: 30,
+    is_popular: true,
+    sort_order: 2,
+    features_ht: [
+      'Nòt ak kou ilimite',
+      'Anrejistreman pwofesè + Transkripsyon AI',
+      'Foto tablo (OCR entèlijan)',
+      'Titè AI pèsonèl (60 rekèt/jou)',
+      'Flashcards & Egzamen AI otomatik',
+    ],
+    features_fr: [
+      'Notes et cours illimités',
+      'Enregistrement professeur + Transcription IA',
+      'Photo tableau (OCR intelligent)',
+      'Tuteur IA personnel (60 req/jour)',
+      'Flashcards & Examens IA automatiques',
+    ],
+  },
+  {
+    id: 'vip',
+    name_ht: 'Ekselans VIP',
+    name_fr: 'Excellence VIP',
+    tagline_ht: 'Tout puisans Pran Nòt san limit',
+    tagline_fr: 'Toute la puissance de Pran Nòt sans limite',
+    price_gds: 1000,
+    duration_days: 30,
+    is_popular: false,
+    sort_order: 3,
+    features_ht: [
+      'Tout sa ki nan Etidyan Pro',
+      'Titè AI Priyoritè (250 rekèt/jou)',
+      'Klas Live & Pataj Nòt an dirèk',
+      'Rapèl WhatsApp & Rezime otomatik',
+      'Sipò VIP priyoritè',
+    ],
+    features_fr: [
+      'Tout ce qui est dans Étudiant Pro',
+      'Tuteur IA Prioritaire (250 req/jour)',
+      'Cours Live & Partage de notes en direct',
+      'Rappels WhatsApp & Résumés automatiques',
+      'Support VIP prioritaire',
+    ],
+  },
+];
+
+/** Récupère les plans d'abonnement actifs (avec repli statique hors-ligne). */
+export async function fetchActivePlans(forceRefresh = false) {
+  if (_cachedPlans && !forceRefresh) return _cachedPlans;
+  try {
+    const { data, error } = await db
+      .from('pran_not_plans')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+    if (!error && Array.isArray(data) && data.length) {
+      _cachedPlans = data;
+      return data;
+    }
+  } catch { /* fallback */ }
+  return DEFAULT_PLANS;
+}
+
+export function getSavedSignupPlanChoice() {
+  try {
+    const val = localStorage.getItem(SIGNUP_PLAN_STORAGE_KEY);
+    return val || 'trial';
+  } catch {
+    return 'trial';
+  }
+}
+
+export function saveSignupPlanChoice(planId) {
+  try {
+    localStorage.setItem(SIGNUP_PLAN_STORAGE_KEY, planId || 'trial');
+  } catch { /* ignore */ }
+}
+
+export function clearSignupPlanChoice() {
+  try {
+    localStorage.removeItem(SIGNUP_PLAN_STORAGE_KEY);
+  } catch { /* ignore */ }
+}
 
 /** Récupère l'abonnement actif de l'utilisateur connecté (avec son plan). */
 export async function getMySubscription(forceRefresh = false) {

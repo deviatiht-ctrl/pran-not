@@ -8,9 +8,17 @@ import { getSession, getProfile, appUrl } from '../auth.js';
 import { ensureFooter } from '../navbar.js';
 import { initPwaInstall } from '../pwa.js';
 import { icons, icon, toast, setLoading, getParam, esc, pageEnter } from '../utils.js';
+import {
+  DEFAULT_PLANS,
+  fetchActivePlans,
+  getSavedSignupPlanChoice,
+  saveSignupPlanChoice,
+} from '../subscription.js';
 
 const db = window.db;
 let mode = 'password'; // 'password' | 'signup'
+let plansList = DEFAULT_PLANS;
+let selectedPlan = 'trial';
 
 function showAlert(msg, kind = 'warning') {
   const box = document.getElementById('login-alert');
@@ -93,29 +101,134 @@ async function detectGoogleProvider() {
 
 (async () => {
   const tabs = document.querySelectorAll('[role="tab"]');
+  const loginCard = document.querySelector('.login-card');
   const nameField = document.getElementById('name-field');
   const passInput = document.getElementById('password');
   const passHint = document.getElementById('pass-hint');
   const confirmField = document.getElementById('confirm-password-field');
   const confirmInput = document.getElementById('confirm-password');
+  const planPickerField = document.getElementById('plan-picker-field');
+  const planPickerEl = document.getElementById('signup-plan-picker');
   const submitLabel = document.querySelector('#submit-btn span');
   const form = document.getElementById('auth-form');
   const submitBtn = document.getElementById('submit-btn');
 
+  // Initialiser le choix de plan depuis ?plan=... ou localStorage
+  const planParam = (getParam('plan') || '').trim().toLowerCase();
+  const validIds = new Set(['trial', ...plansList.map((p) => p.id)]);
+  if (planParam && validIds.has(planParam)) {
+    selectedPlan = planParam;
+    saveSignupPlanChoice(selectedPlan);
+  } else {
+    const saved = getSavedSignupPlanChoice();
+    selectedPlan = validIds.has(saved) ? saved : 'trial';
+  }
+
   let formReady = false;
+
+  function updateSubmitLabel() {
+    if (!formReady || !submitLabel) return;
+    if (mode !== 'signup') {
+      submitLabel.textContent = t('login.submit_login');
+      return;
+    }
+    if (selectedPlan === 'trial') {
+      submitLabel.textContent = t('login.submit_signup_trial');
+      return;
+    }
+    const chosen = plansList.find((p) => p.id === selectedPlan);
+    if (chosen) {
+      const lang = getLang();
+      const planName = lang === 'fr' ? chosen.name_fr : chosen.name_ht;
+      submitLabel.textContent = t('login.submit_signup_plan', {
+        plan: planName,
+        price: chosen.price_gds,
+      });
+    } else {
+      submitLabel.textContent = t('login.submit_signup');
+    }
+  }
+
+  function renderPlanPicker() {
+    if (!planPickerEl) return;
+    const lang = getLang();
+    const isTrialSelected = selectedPlan === 'trial';
+    const trialTitle = lang === 'fr' ? 'Essai gratuit 7 jours (Plan Pro)' : 'Esè gratis 7 jou (Plan Pro)';
+    const trialSub = lang === 'fr'
+      ? 'Accès complet Plan Pro · Sans carte bancaire'
+      : 'Aksè konplè Plan Pro · San kat labank ni angajman';
+    const trialPeriod = lang === 'fr' ? 'pendant 7 jours' : 'pandan 7 jou';
+    const recLabel = lang === 'fr' ? 'Recommandé' : 'Rekòmande';
+    const popLabel = lang === 'fr' ? 'Populaire' : 'Pi Popilè';
+    const perMonth = lang === 'fr' ? '/ mois' : '/ mwa';
+
+    const paidHtml = plansList.map((plan) => {
+      const name = lang === 'fr' ? plan.name_fr : plan.name_ht;
+      const tagline = lang === 'fr' ? plan.tagline_fr : plan.tagline_ht;
+      const checked = selectedPlan === plan.id;
+      return `
+        <label class="signup-plan-card ${checked ? 'is-selected' : ''}" data-plan-choice="${esc(plan.id)}">
+          <input type="radio" name="signup_plan" value="${esc(plan.id)}" ${checked ? 'checked' : ''}>
+          <span class="signup-plan-check" aria-hidden="true">${icon('check')}</span>
+          ${plan.is_popular ? `<span class="signup-plan-pop">${esc(popLabel)}</span>` : ''}
+          <span class="signup-plan-name">${esc(name)}</span>
+          <span class="signup-plan-amount">${esc(String(plan.price_gds))} <small>GDS ${esc(perMonth)}</small></span>
+          <span class="signup-plan-sub">${esc(tagline)}</span>
+        </label>
+      `;
+    }).join('');
+
+    planPickerEl.innerHTML = `
+      <label class="signup-plan-card signup-plan-card--trial ${isTrialSelected ? 'is-selected' : ''}" data-plan-choice="trial">
+        <input type="radio" name="signup_plan" value="trial" ${isTrialSelected ? 'checked' : ''}>
+        <div class="signup-plan-trial-info">
+          <div class="signup-plan-title-row">
+            <span class="signup-plan-name">${esc(trialTitle)}</span>
+            <span class="signup-plan-pill">${esc(recLabel)}</span>
+          </div>
+          <span class="signup-plan-sub">${esc(trialSub)}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+          <div class="signup-plan-price-badge">
+            <strong>0 GDS</strong>
+            <small>${esc(trialPeriod)}</small>
+          </div>
+          <span class="signup-plan-check" aria-hidden="true">${icon('check')}</span>
+        </div>
+      </label>
+      <div class="signup-plan-grid">${paidHtml}</div>
+    `;
+
+    planPickerEl.querySelectorAll('input[name="signup_plan"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        selectedPlan = radio.value;
+        saveSignupPlanChoice(selectedPlan);
+        planPickerEl.querySelectorAll('.signup-plan-card').forEach((card) => {
+          card.classList.toggle('is-selected', card.dataset.planChoice === selectedPlan);
+        });
+        updateSubmitLabel();
+      });
+    });
+
+    icons(planPickerEl);
+    updateSubmitLabel();
+  }
+
   function applyMode(nextMode) {
     mode = nextMode === 'signup' ? 'signup' : 'password';
     const isSignup = mode === 'signup';
     tabs.forEach((b) => b.setAttribute('aria-selected', b.dataset.mode === mode ? 'true' : 'false'));
+    if (loginCard) loginCard.classList.toggle('is-signup', isSignup);
     nameField.hidden = !isSignup;
     confirmField.hidden = !isSignup;
     passHint.hidden = !isSignup;
+    if (planPickerField) planPickerField.hidden = !isSignup;
     confirmInput.required = isSignup;
     passInput.autocomplete = isSignup ? 'new-password' : 'current-password';
-    if (formReady) submitLabel.textContent = t(isSignup ? 'login.submit_signup' : 'login.submit_login');
+    updateSubmitLabel();
   }
 
-  if (getParam('mode') === 'signup') {
+  if (getParam('mode') === 'signup' || planParam) {
     applyMode('signup');
   }
 
@@ -159,11 +272,15 @@ async function detectGoogleProvider() {
     setLoading(submitBtn, true);
     try {
       if (mode === 'signup') {
+        saveSignupPlanChoice(selectedPlan);
         const { data, error } = await db.auth.signUp({
           email,
           password,
           options: {
-            data: { full_name: fullName || undefined },
+            data: {
+              full_name: fullName || undefined,
+              selected_plan: selectedPlan,
+            },
             emailRedirectTo: appUrl('onboarding.html'),
           },
         });
@@ -216,17 +333,29 @@ async function detectGoogleProvider() {
 
   await initI18n();
   formReady = true;
+  renderPlanPicker();
   applyMode(mode);
   ensureFooter();
   initPwaInstall({ showBanner: true });
   icons();
   pageEnter();
 
+  // Charger les plans à jour depuis Supabase en arrière-plan
+  fetchActivePlans().then((fresh) => {
+    if (Array.isArray(fresh) && fresh.length) {
+      plansList = fresh;
+      const freshIds = new Set(['trial', ...plansList.map((p) => p.id)]);
+      if (!freshIds.has(selectedPlan)) selectedPlan = 'trial';
+      renderPlanPicker();
+    }
+  }).catch(() => {});
+
   const langBtn = document.getElementById('login-lang-btn');
   langBtn.textContent = getLang().toUpperCase();
   langBtn.addEventListener('click', async () => {
     await setLang(getLang() === 'ht' ? 'fr' : 'ht', { persistProfile: false });
     langBtn.textContent = getLang().toUpperCase();
+    renderPlanPicker();
     applyMode(mode);
   });
 
@@ -272,6 +401,7 @@ async function detectGoogleProvider() {
 
   document.getElementById('google-btn')?.addEventListener('click', async () => {
     const gBtn = document.getElementById('google-btn');
+    if (mode === 'signup') saveSignupPlanChoice(selectedPlan);
     setLoading(gBtn, true);
     try {
       const { error } = await db.auth.signInWithOAuth({

@@ -109,6 +109,81 @@
       .hero-stats { grid-template-columns: 1fr; gap: var(--sp-3); margin-top: var(--sp-6); padding-top: var(--sp-4); }
       .faculty-pill { padding: var(--sp-2) var(--sp-3); }
     }
+    .landing-trial-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 22px;
+      margin-bottom: var(--sp-6);
+      border-radius: var(--r-xl, 20px);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent) 12%, var(--c-surface)) 0%, var(--c-surface) 70%);
+      border: 1.5px solid color-mix(in srgb, var(--c-accent) 42%, var(--c-border));
+    }
+    .landing-plan-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: var(--sp-6);
+    }
+    .landing-plan-card--popular {
+      border: 2px solid var(--c-accent);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--c-accent) 7%, var(--c-surface)) 0%, var(--c-surface) 45%);
+    }
+    .landing-plan-pop {
+      position: absolute;
+      top: -12px;
+      right: 18px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--c-accent);
+      color: #fff;
+    }
+    .landing-plan-price {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin: 12px 0 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--c-border);
+    }
+    .landing-plan-price strong {
+      font-size: 2.1rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .landing-plan-features {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      font-size: 0.88rem;
+    }
+    .landing-plan-features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .landing-plan-features li.is-locked {
+      color: var(--c-text-muted);
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+    .landing-plan-features svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
@@ -259,6 +334,26 @@
       <div class="grid grid-3" id="reviews-grid"></div>
     </section>
 
+    <section id="plans" class="section">
+      <div class="mb-6">
+        <span class="eyebrow" data-i18n="landing.plans_eyebrow">Abònman & Esè gratis</span>
+        <h2 class="mt-2" data-i18n="landing.plans_title">Kòmanse ak 7 jou esè gratis, chwazi plan ou aprè</h2>
+        <p class="muted mb-0" data-i18n="landing.plans_sub">Teste tout fonksyon Pro yo gratis pandan 7 jou. Peman mobil senp an Goud ak MonCash oswa Natcash.</p>
+      </div>
+      <div class="landing-trial-banner">
+        <div>
+          <span class="badge badge-accent mb-2"><i data-lucide="gift" aria-hidden="true"></i> <span data-i18n="landing.trial_pill">7 jou esè gratis</span></span>
+          <h3 style="margin:0 0 4px;font-size:1.15rem;" data-i18n="landing.trial_title">Esè gratis 7 jou sou Plan Pro — 0 GDS</h3>
+          <p class="muted text-sm mb-0" data-i18n="landing.trial_desc">Nòt ilimite, anrejistreman pwofesè, OCR tablo ak Titè IA. San kat labank ni angajman.</p>
+        </div>
+        <a class="btn btn-primary" href="./login.html?mode=signup&plan=trial">
+          <span data-i18n="landing.trial_cta">Kòmanse esè gratis 7 jou</span>
+          <i data-lucide="arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+      <div class="grid grid-3" id="landing-plans-grid"></div>
+    </section>
+
     <section id="offline" class="section">
       <div class="card">
         <div class="row-between" style="flex-wrap:wrap;gap:24px;">
@@ -281,10 +376,11 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <script type="module">
     import './assets/js/supabase.js';
-    import { initI18n, getLang, t } from './assets/js/i18n.js';
+    import { initI18n, getLang, t, onLangChange } from './assets/js/i18n.js';
     import { renderPublicNav, ensureFooter } from './assets/js/navbar.js';
     import { initPwaInstall } from './assets/js/pwa.js';
     import { icons, animateIn, pageEnter, esc, icon } from './assets/js/utils.js';
+    import { DEFAULT_PLANS, fetchActivePlans } from './assets/js/subscription.js';
 
     const FACULTIES = [
       { ht: 'Medsin', fr: 'Médecine', icon: 'stethoscope' },
@@ -355,6 +451,55 @@
           .then((reg) => reg.update().catch(() => {}))
           .catch(() => {});
       }
+
+      function renderLandingPlans(plans) {
+        const grid = document.getElementById('landing-plans-grid');
+        if (!grid) return;
+        const curLang = getLang();
+        const popLabel = curLang === 'fr' ? 'Populaire' : 'Pi Popilè';
+        const perMonth = curLang === 'fr' ? 'mois' : 'mwa';
+        const chooseLabel = curLang === 'fr' ? 'Choisir ce plan' : 'Chwazi plan sa a';
+        grid.innerHTML = plans.map((plan) => {
+          const name = curLang === 'fr' ? plan.name_fr : plan.name_ht;
+          const tagline = curLang === 'fr' ? plan.tagline_fr : plan.tagline_ht;
+          const features = (curLang === 'fr' ? plan.features_fr : plan.features_ht) || [];
+          const featHtml = features.map((f) => {
+            const locked = /^(Pa gen|Pas d)/i.test(f);
+            return `<li class="${locked ? 'is-locked' : ''}" style="color:${locked ? '' : 'inherit'}">
+              <span style="color:${locked ? 'var(--c-error,#dc2626)' : 'var(--c-success,#16a34a)'}">${icon(locked ? 'x-circle' : 'check-circle-2')}</span>
+              <span>${esc(f)}</span>
+            </li>`;
+          }).join('');
+          return `
+            <article class="card landing-plan-card ${plan.is_popular ? 'landing-plan-card--popular' : ''}">
+              ${plan.is_popular ? `<span class="landing-plan-pop">${esc(popLabel)}</span>` : ''}
+              <h3 style="margin:0 0 4px;font-size:1.15rem;">${esc(name)}</h3>
+              <p class="muted text-sm" style="margin:0;min-height:2.4em;">${esc(tagline)}</p>
+              <div class="landing-plan-price">
+                <strong>${esc(String(plan.price_gds))}</strong>
+                <span style="color:var(--c-accent);font-weight:700;">GDS</span>
+                <span class="muted text-xs">/ ${esc(perMonth)}</span>
+              </div>
+              <ul class="landing-plan-features">${featHtml}</ul>
+              <a class="btn ${plan.is_popular ? 'btn-primary' : 'btn-secondary'} btn-block" href="./login.html?mode=signup&plan=${encodeURIComponent(plan.id)}">
+                <span>${esc(chooseLabel)}</span>
+                ${icon('arrow-right')}
+              </a>
+            </article>
+          `;
+        }).join('');
+        icons(grid);
+      }
+
+      let currentLandingPlans = DEFAULT_PLANS;
+      renderLandingPlans(currentLandingPlans);
+      fetchActivePlans().then((fresh) => {
+        if (fresh?.length) {
+          currentLandingPlans = fresh;
+          renderLandingPlans(currentLandingPlans);
+        }
+      }).catch(() => {});
+      onLangChange(() => renderLandingPlans(currentLandingPlans));
 
       loadPublicReviews();
 

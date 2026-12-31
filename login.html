@@ -130,12 +130,226 @@
       width: min(430px, 100%);
       padding: var(--sp-6);
       text-align: left;
+      transition: width 0.2s ease;
+    }
+    .login-card.is-signup {
+      width: min(500px, 100%);
     }
     .login-card .field {
       text-align: left;
       margin-bottom: 14px;
     }
     .login-card .alert { text-align: left; }
+
+    /* Brand panel trial highlight */
+    .auth-trial-callout {
+      margin-top: var(--sp-6);
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.2) 0%, rgba(255, 255, 255, 0.06) 100%);
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .auth-trial-callout-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(249, 115, 22, 0.24);
+      color: #FDBA74;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .auth-trial-callout strong {
+      display: block;
+      font-size: 0.92rem;
+      color: #fff;
+      margin-bottom: 2px;
+    }
+    .auth-trial-callout span {
+      display: block;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    /* Signup plan & free trial selector */
+    .signup-plan-box {
+      margin: 16px 0 4px;
+      padding: 14px;
+      border-radius: var(--r-lg, 16px);
+      background: var(--c-surface-2, rgba(15, 23, 42, 0.025));
+      border: 1px solid var(--c-border, #e2e8f0);
+    }
+    .signup-plan-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .signup-plan-head label {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--c-text, #0f172a);
+    }
+    .signup-plan-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--c-accent, #f97316) 14%, transparent);
+      color: var(--c-accent, #ea580c);
+    }
+    .signup-plan-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--c-border, #e2e8f0);
+      background: var(--c-surface, #fff);
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+    .signup-plan-card:hover {
+      border-color: color-mix(in srgb, var(--c-accent, #f97316) 55%, var(--c-border, #cbd5e1));
+    }
+    .signup-plan-card input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .signup-plan-card.is-selected {
+      border-color: var(--c-accent, #f97316);
+      background: color-mix(in srgb, var(--c-accent, #f97316) 7%, var(--c-surface, #fff));
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent, #f97316) 14%, transparent);
+    }
+    .signup-plan-card--trial {
+      margin-bottom: 10px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent, #f97316) 8%, var(--c-surface, #fff)) 0%, var(--c-surface, #fff) 100%);
+    }
+    .signup-plan-card--trial.is-selected {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent, #f97316) 14%, var(--c-surface, #fff)) 0%, color-mix(in srgb, var(--c-accent, #f97316) 5%, var(--c-surface, #fff)) 100%);
+    }
+    .signup-plan-trial-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .signup-plan-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .signup-plan-name {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--c-text, #0f172a);
+    }
+    .signup-plan-sub {
+      font-size: 0.75rem;
+      color: var(--c-text-muted, #64748b);
+      line-height: 1.35;
+    }
+    .signup-plan-price-badge {
+      flex-shrink: 0;
+      text-align: right;
+    }
+    .signup-plan-price-badge strong {
+      display: block;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--c-accent, #ea580c);
+      line-height: 1.1;
+    }
+    .signup-plan-price-badge small {
+      font-size: 0.7rem;
+      color: var(--c-text-muted, #64748b);
+    }
+    .signup-plan-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .signup-plan-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .signup-plan-grid .signup-plan-card {
+      padding: 10px;
+    }
+    .signup-plan-pop {
+      display: inline-block;
+      align-self: flex-start;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: var(--c-accent, #f97316);
+      color: #fff;
+      margin-bottom: 2px;
+    }
+    .signup-plan-amount {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--c-text, #0f172a);
+      margin-top: 2px;
+    }
+    .signup-plan-amount small {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--c-text-muted, #64748b);
+    }
+    .signup-plan-check {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid var(--c-border, #cbd5e1);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: transparent;
+      transition: all 0.15s ease;
+    }
+    .signup-plan-card.is-selected .signup-plan-check {
+      background: var(--c-accent, #f97316);
+      border-color: var(--c-accent, #f97316);
+      color: #fff;
+    }
+    .signup-plan-card--trial .signup-plan-check {
+      position: static;
+      flex-shrink: 0;
+    }
+    .signup-plan-note {
+      margin-top: 8px;
+      font-size: 0.73rem;
+      color: var(--c-text-muted, #64748b);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
 
     /* Fix segmented tabs to fill full width evenly */
     .auth-tabs {
@@ -218,6 +432,13 @@
           <div class="auth-feature-item">
             <span class="auth-feature-icon"><i data-lucide="sparkles" style="width:18px;height:18px;"></i></span>
             <span data-i18n="login.hero_feat_3">Titè IA ki eksplike tout konsèp</span>
+          </div>
+        </div>
+        <div class="auth-trial-callout">
+          <span class="auth-trial-callout-icon"><i data-lucide="gift" style="width:18px;height:18px;"></i></span>
+          <div>
+            <strong data-i18n="login.hero_trial_title">7 jou esè gratis sou Plan Pro</strong>
+            <span data-i18n="login.hero_trial_desc">Kòmanse gratis san angajman. Abònman apati 250 GDS/mwa ak MonCash oswa Natcash.</span>
           </div>
         </div>
       </div>
@@ -304,6 +525,21 @@
               <button type="button" class="input-trailing" id="toggle-confirm-btn" aria-label="Afiche modpas la">
                 <i data-lucide="eye" aria-hidden="true"></i>
               </button>
+            </div>
+          </div>
+
+          <div class="signup-plan-box" id="plan-picker-field" hidden>
+            <div class="signup-plan-head">
+              <label data-i18n="login.choose_plan_label">Chwazi abònman ou oswa esè gratis la</label>
+              <span class="signup-plan-pill">
+                <i data-lucide="sparkles" style="width:12px;height:12px;" aria-hidden="true"></i>
+                <span data-i18n="login.trial_badge_short">7 jou gratis</span>
+              </span>
+            </div>
+            <div id="signup-plan-picker" role="radiogroup" aria-label="Chwa abònman"></div>
+            <div class="signup-plan-note">
+              <i data-lucide="shield-check" style="width:14px;height:14px;flex-shrink:0;" aria-hidden="true"></i>
+              <span data-i18n="login.plan_picker_note">MonCash / Natcash via PlopPlop · Ou ka chanje plan nenpòt lè.</span>
             </div>
           </div>
 

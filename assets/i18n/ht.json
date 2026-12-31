@@ -191,7 +191,14 @@
     "reviews_count": {
       "one": "{count} avis verifye",
       "other": "{count} avis verifye"
-    }
+    },
+    "plans_eyebrow": "Abònman & Esè gratis",
+    "plans_title": "Kòmanse ak 7 jou esè gratis, chwazi plan ou aprè",
+    "plans_sub": "Teste tout fonksyon Pro yo gratis pandan 7 jou. Peman mobil senp an Goud ak MonCash oswa Natcash.",
+    "trial_pill": "7 jou esè gratis",
+    "trial_title": "Esè gratis 7 jou sou Plan Pro — 0 GDS",
+    "trial_desc": "Nòt ilimite, anrejistreman pwofesè, OCR tablo ak Titè IA. San kat labank ni angajman.",
+    "trial_cta": "Kòmanse esè gratis 7 jou"
   },
   "login": {
     "title": "Konekte sou Pran Nòt",
@@ -201,6 +208,13 @@
     "hero_feat_1": "Nòt klè pa matyè ak fakilte",
     "hero_feat_2": "Kat memwa entèlijan (SM-2)",
     "hero_feat_3": "Titè IA ki eksplike tout konsèp",
+    "hero_trial_title": "7 jou esè gratis sou Plan Pro",
+    "hero_trial_desc": "Kòmanse gratis san angajman. Abònman apati 250 GDS/mwa ak MonCash oswa Natcash.",
+    "choose_plan_label": "Chwazi abònman ou oswa esè gratis la",
+    "trial_badge_short": "7 jou gratis",
+    "plan_picker_note": "MonCash / Natcash via PlopPlop · Ou ka chanje plan nenpòt lè.",
+    "submit_signup_trial": "Kreye kont · Esè gratis 7 jou",
+    "submit_signup_plan": "Kreye kont · {plan} ({price} GDS)",
     "tab_password": "Konekte",
     "tab_signup": "Kreye kont",
     "email": "Imèl",
@@ -260,6 +274,12 @@
     "whatsapp_hint": "Si ou vle : 8 chif lokal (+509 otomatik) oswa nimewo konplè san '+'",
     "notify_whatsapp": "Resevwa rapèl etid ak devwa sou WhatsApp",
     "finish_btn": "Lanse tablo bò mwen",
+    "finish_btn_trial": "Kòmanse esè gratis 7 jou mwen",
+    "finish_btn_plan": "Kontinye pou peye ({price} GDS)",
+    "plan_eyebrow": "7 jou esè gratis enkli",
+    "plan_title": "Chwazi abònman ou oswa esè gratis la",
+    "plan_sub": "Tout nouvo kont kòmanse ak 7 jou esè gratis sou Plan Pro. Ou ka teste gratis kounye a oswa chwazi yon plan dirèkteman.",
+    "plan_security_note": "Peman sekirize ak PlopPlop (MonCash / Natcash) · Ou ka chanje oswa anile nenpòt lè.",
     "university_hint": "Chwazi nan lis la (egz. UEH, Quisqueya, UNITECH)"
   },
   "dashboard": {
