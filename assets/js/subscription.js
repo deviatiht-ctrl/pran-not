@@ -101,7 +101,7 @@ export async function fetchActivePlans(forceRefresh = false) {
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true });
-    if (!error && Array.isArray(data) && data.length) {
+    if (!error && Array.isArray(data)) {
       _cachedPlans = data;
       return data;
     }
