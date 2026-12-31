@@ -6,9 +6,10 @@ import { requireAuth } from '../auth.js';
 import { db } from '../supabase.js';
 import { getLang, applyI18n } from '../i18n.js';
 import { initAppChrome } from '../navbar.js';
-import { esc, icon, icons, openModal, toast } from '../utils.js';
+import { esc, icon, icons, openModal, toast, getParam } from '../utils.js';
 import {
   getMySubscription,
+  fetchActivePlans,
   isTrialActive,
   isPaidActive,
   getDaysRemaining,
@@ -28,16 +29,38 @@ async function init() {
     document.getElementById('payments-history-title').textContent = 'Historique de mes paiements';
   }
 
-  const [sub, plansRes, paymentsRes] = await Promise.all([
+  const [sub, plansList, paymentsRes] = await Promise.all([
     getMySubscription(true),
-    db.from('pran_not_plans').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
+    fetchActivePlans(true),
     db.from('pran_not_payments').select('*').eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(20),
   ]);
 
   renderStatusCard(sub, lang);
-  renderPlansGrid(plansRes.data || [], sub, lang);
+  renderPlansGrid(plansList || [], sub, lang);
   renderPaymentsHistory(paymentsRes.data || [], lang);
   icons(document.body);
+
+  // Ouvrir automatiquement le paiement si redirigé depuis l'inscription/onboarding (?checkout=...)
+  const checkoutPlanId = (getParam('checkout') || '').trim().toLowerCase();
+  const fromOnboarding = getParam('from') === 'onboarding';
+  if (checkoutPlanId) {
+    const targetPlan = (plansList || []).find((p) => p.id === checkoutPlanId);
+    const activePlanId = isPaidActive(sub) ? sub.plan_id : null;
+    if (fromOnboarding) {
+      toast(
+        lang === 'fr'
+          ? "Votre compte est prêt ! Finalisez le paiement ci-dessous (votre essai gratuit de 7 jours reste actif)."
+          : 'Kont ou prè! Konplete peman w lan anba a (7 jou esè gratis ou a rete aktif pandan sa a).',
+        'info',
+      );
+    }
+    if (targetPlan && activePlanId !== targetPlan.id) {
+      openPaymentModal(targetPlan, lang);
+    }
+    try {
+      history.replaceState(null, '', location.pathname);
+    } catch { /* ignore */ }
+  }
 }
 
 function renderStatusCard(sub, lang) {

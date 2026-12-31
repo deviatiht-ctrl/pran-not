@@ -7,7 +7,7 @@
    - Déclenchement synchronisation Background Sync
    ===================================================================== */
 
-const CACHE_NAME = 'prannot-shell-v104';
+const CACHE_NAME = 'prannot-shell-v105';
 const PRECACHE_LOCAL = [
   './',
   './index.html',
@@ -29,9 +29,11 @@ const PRECACHE_LOCAL = [
   './assets/css/components.css?v=20261214',
   './assets/css/notes.css?v=1713484',
   './assets/css/admin.css?v=20261214',
-  './assets/i18n/ht.json?v=20261207b',
-  './assets/i18n/fr.json?v=20261207b',
+  './assets/css/plans.css',
+  './assets/i18n/ht.json?v=20261231a',
+  './assets/i18n/fr.json?v=20261231a',
   './assets/js/supabase.js',
+  './assets/js/subscription.js',
   './assets/js/theme.js',
   './assets/js/auth.js',
   './assets/js/analytics.js',
@@ -89,6 +91,7 @@ const PRECACHE_LOCAL = [
   './assets/css/university-search.css',
   './assets/css/network.css?v=20261214',
   './assets/js/pages/settings.js',
+  './assets/js/pages/plans.js',
   './pages/dashboard.html',
   './pages/notes.html',
   './pages/library.html',
@@ -115,6 +118,7 @@ const PRECACHE_LOCAL = [
   './pages/group.html',
   './pages/live-listen.html',
   './pages/settings.html',
+  './pages/plans.html',
 ];
 
 const PRECACHE_CDN = [

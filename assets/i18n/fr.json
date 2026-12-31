@@ -191,7 +191,14 @@
     "reviews_count": {
       "one": "{count} avis vérifié",
       "other": "{count} avis vérifiés"
-    }
+    },
+    "plans_eyebrow": "Abonnements & Essai gratuit",
+    "plans_title": "Démarrez avec 7 jours d'essai gratuit, choisissez votre plan ensuite",
+    "plans_sub": "Testez toutes les fonctionnalités Pro gratuitement pendant 7 jours. Paiement mobile simple en Gourdes via MonCash ou Natcash.",
+    "trial_pill": "7 jours d'essai gratuit",
+    "trial_title": "Essai gratuit 7 jours sur le Plan Pro — 0 GDS",
+    "trial_desc": "Notes illimitées, enregistrement professeur, OCR tableau et Tuteur IA. Sans carte bancaire ni engagement.",
+    "trial_cta": "Démarrer l'essai gratuit (7 jours)"
   },
   "login": {
     "title": "Connexion à Pran Nòt",
@@ -201,6 +208,13 @@
     "hero_feat_1": "Notes structurées par matière et faculté",
     "hero_feat_2": "Flashcards intelligentes (SM-2)",
     "hero_feat_3": "Tuteur IA qui explique chaque concept",
+    "hero_trial_title": "7 jours d'essai gratuit sur le Plan Pro",
+    "hero_trial_desc": "Démarrez gratuitement sans engagement. Abonnements dès 250 GDS/mois via MonCash ou Natcash.",
+    "choose_plan_label": "Choisissez votre abonnement ou l'essai gratuit",
+    "trial_badge_short": "7 jours gratuits",
+    "plan_picker_note": "MonCash / Natcash via PlopPlop · Changez de plan à tout moment.",
+    "submit_signup_trial": "Créer mon compte · Essai gratuit 7j",
+    "submit_signup_plan": "Créer mon compte · {plan} ({price} GDS)",
     "tab_password": "Se connecter",
     "tab_signup": "Créer un compte",
     "email": "Email",
@@ -260,6 +274,12 @@
     "whatsapp_hint": "Facultatif : 8 chiffres locaux (+509 automatique) ou format complet sans '+'",
     "notify_whatsapp": "Recevoir les rappels d'étude et d'échéances sur WhatsApp",
     "finish_btn": "Ouvrir mon tableau de bord",
+    "finish_btn_trial": "Démarrer mon essai gratuit (7 jours)",
+    "finish_btn_plan": "Continuer vers le paiement ({price} GDS)",
+    "plan_eyebrow": "7 jours d'essai gratuit inclus",
+    "plan_title": "Choisissez votre abonnement ou l'essai gratuit",
+    "plan_sub": "Chaque nouveau compte inclut 7 jours d'essai gratuit sur le Plan Pro. Testez gratuitement maintenant ou sélectionnez un forfait directement.",
+    "plan_security_note": "Paiement sécurisé avec PlopPlop (MonCash / Natcash) · Changez ou annulez à tout moment.",
     "university_hint": "Choisissez dans la liste (ex. UEH, Quisqueya, UNITECH)"
   },
   "dashboard": {
