@@ -68,8 +68,7 @@ const DEFAULT_FACULTIES = [
 ];
 
 function getDisplayLang() {
-  const checked = document.querySelector('input[name="language"]:checked')?.value;
-  return checked === 'fr' || checked === 'ht' ? checked : getLang();
+  return getLang();
 }
 
 function updateFinishBtnLabel() {
@@ -288,8 +287,7 @@ function renderStep() {
         await setLang(nextLang, { persistProfile: false });
         langBtn.textContent = nextLang.toUpperCase();
         document.querySelectorAll('input[name="language"]').forEach((r) => {
-          r.checked = r.value === nextLang;
-          r.dataset.userTouched = '1';
+          if (!r.dataset.userTouched) r.checked = r.value === nextLang;
         });
         applyI18n(document);
         refreshLocalizedLists();
@@ -369,9 +367,14 @@ function renderStep() {
     e.currentTarget.dataset.userTouched = '1';
   });
   document.querySelectorAll('input[name="language"]').forEach((r) => {
-    r.addEventListener('change', () => {
+    r.addEventListener('change', async () => {
       r.dataset.userTouched = '1';
+      await setLang(r.value, { persistProfile: false });
+      const langBtnEl = document.getElementById('onb-lang-btn');
+      if (langBtnEl) langBtnEl.textContent = r.value.toUpperCase();
+      applyI18n(document);
       renderOnboardingPlans();
+      renderStep();
     });
   });
 
