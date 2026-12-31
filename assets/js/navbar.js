@@ -12,7 +12,13 @@ import {
 import { askTutor } from './ai.js';
 import { initOffline, cacheGet, getQueueItems } from './offline.js';
 import { initPwaInstall } from './pwa.js';
-import { getMySubscription, isTrialActive, isPaidActive, getDaysRemaining } from './subscription.js';
+import {
+  getMySubscription,
+  isTrialActive,
+  isPaidActive,
+  getDaysRemaining,
+  renderTrialBanner,
+} from './subscription.js';
 import { startNotificationMonitor, openNotificationsModal } from './notifications.js';
 import { initSiteAnalytics } from './analytics.js';
 import { openFeedbackModal, openUpdatePopupModal } from './feedback-ui.js';
@@ -54,26 +60,85 @@ export async function initAppChrome({
   currentProfile = profile;
   initOffline();
 
-  // Mettre à jour le badge de plan en arrière-plan
-  getMySubscription().then((sub) => {
-    const badge = document.getElementById('nav-plan-badge');
-    if (!badge || !sub) return;
+  // Mettre à jour les badges de plan + bannière d'essai globale en arrière-plan
+  const isPlansPage = isCurrent('plans.html');
+  const isAdminPage = location.pathname.toLowerCase().includes('/pages/admin/');
+  const isDashboardPage = active === 'dashboard' || isCurrent('dashboard.html');
+
+  function applySubscriptionChrome(sub) {
+    if (!sub) return;
     const l = getLang();
     let label = '';
+    let mobLabel = '';
+    let stateClass = '';
+
     if (sub.is_admin_unlimited) {
       label = l === 'fr' ? 'Admin Illimité' : 'Admin Ilimite';
+      mobLabel = 'Admin';
+      stateClass = 'is-paid';
     } else if (isPaidActive(sub)) {
       label = l === 'fr' ? (sub.plan?.name_fr || 'Actif') : (sub.plan?.name_ht || 'Aktif');
+      mobLabel = label;
+      stateClass = 'is-paid';
     } else if (isTrialActive(sub)) {
       const d = getDaysRemaining(sub);
-      label = l === 'fr' ? `Essai · ${d}j` : `Esè · ${d}j`;
+      label = l === 'fr' ? `Essai gratuit · ${d}j` : `Esè gratis · ${d}j`;
+      mobLabel = l === 'fr' ? `Essai · ${d}j` : `Esè · ${d}j`;
+      stateClass = d <= 2 ? 'is-danger' : '';
     } else {
-      label = l === 'fr' ? 'Passer Pro' : 'Chwazi Plan';
-      badge.className = 'badge badge-error';
+      label = l === 'fr' ? 'Choisir un plan' : 'Chwazi yon plan';
+      mobLabel = l === 'fr' ? 'Plan' : 'Plan';
+      stateClass = 'is-danger';
     }
-    badge.innerHTML = `${icon('sparkles')}<span>${esc(label)}</span>`;
-    icons(badge);
+
+    const desktopBadge = document.getElementById('nav-plan-badge');
+    if (desktopBadge) {
+      desktopBadge.className = `nav-plan-pill ${stateClass}`.trim();
+      desktopBadge.innerHTML = `<span class="nav-plan-dot" aria-hidden="true"></span>${icon('sparkles')}<span>${esc(label)}</span>`;
+      icons(desktopBadge);
+    }
+
+    const mobileBadge = document.getElementById('mob-plan-badge');
+    if (mobileBadge) {
+      mobileBadge.className = `mob-plan-pill ${stateClass}`.trim();
+      mobileBadge.hidden = false;
+      mobileBadge.innerHTML = `<span class="nav-plan-dot" aria-hidden="true"></span><span>${esc(mobLabel)}</span>`;
+    }
+
+    const menuPlanBadge = document.getElementById('nav-menu-plan-badge');
+    if (menuPlanBadge) {
+      menuPlanBadge.textContent = label;
+      menuPlanBadge.hidden = false;
+    }
+
+    // Injecter la bannière d'essai / mise à niveau dans <main id="main">
+    if (!isPlansPage && !isAdminPage) {
+      const mainEl = document.getElementById('main') || document.querySelector('main.app-main');
+      if (mainEl) {
+        let slot = document.getElementById('global-trial-banner-slot');
+        if (!slot) {
+          slot = document.createElement('div');
+          slot.id = 'global-trial-banner-slot';
+          mainEl.prepend(slot);
+        }
+        renderTrialBanner(slot, sub, {
+          variant: isDashboardPage ? 'hero' : 'compact',
+          dismissible: !isDashboardPage,
+        });
+        icons(slot);
+      }
+    }
+  }
+
+  let latestSub = null;
+  getMySubscription().then((sub) => {
+    latestSub = sub;
+    applySubscriptionChrome(sub);
   }).catch(() => {});
+
+  onLangChange(() => {
+    if (latestSub) applySubscriptionChrome(latestSub);
+  });
 
   const lang = getLang();
   const displayName = profile?.full_name || user?.email || t('common.student');
@@ -114,8 +179,8 @@ export async function initAppChrome({
       }).join('')}
     </div>
     <div class="nav-actions">
-      <a href="${pageHref('pages/plans.html')}" id="nav-plan-badge" class="badge badge-accent" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;padding:4px 10px;" title="${esc(lang === 'fr' ? 'Voir les plans' : 'Wè plan yo')}">
-        ${icon('sparkles')}<span>Plan</span>
+      <a href="${pageHref('pages/plans.html')}" id="nav-plan-badge" class="nav-plan-pill" title="${esc(lang === 'fr' ? 'Voir les plans' : 'Wè plan yo')}">
+        <span class="nav-plan-dot" aria-hidden="true"></span>${icon('sparkles')}<span>Plan</span>
       </a>
       <button type="button" class="btn-icon" id="nav-search-btn" aria-label="${esc(t('nav.search'))}" title="${esc(t('nav.search'))} (Ctrl+K)">
         ${icon('search')}
@@ -138,6 +203,10 @@ export async function initAppChrome({
             <strong>${esc(displayName)}</strong>
             <span>${esc(user?.email || '')}</span>
           </div>
+          <a href="${pageHref('pages/plans.html')}" role="menuitem" id="nav-menu-plan-link" style="justify-content:space-between;">
+            <span style="display:inline-flex;align-items:center;gap:8px;">${icon('sparkles')}<span>${esc(lang === 'fr' ? 'Mon abonnement' : 'Abònman mwen')}</span></span>
+            <span class="badge badge-accent" id="nav-menu-plan-badge" style="font-size:0.68rem;padding:2px 7px;" hidden></span>
+          </a>
           <a href="${pageHref('pages/profile.html')}" role="menuitem">${icon('user')}<span>${esc(t('nav.profile'))}</span></a>
           <a href="${pageHref('pages/library.html')}" role="menuitem">${icon('library')}<span>${esc(t('nav.library_full'))}</span></a>
           <a href="${pageHref('pages/progress.html')}" role="menuitem">${icon('bar-chart-2')}<span>${esc(t('nav.progress'))}</span></a>
@@ -168,6 +237,7 @@ export async function initAppChrome({
       <span>Pran N<span class="nav-brand-dot">ò</span>t</span>
     </a>
     <div class="mobile-top-actions">
+      <a href="${pageHref('pages/plans.html')}" id="mob-plan-badge" class="mob-plan-pill" hidden title="${esc(lang === 'fr' ? 'Voir les plans' : 'Wè plan yo')}"></a>
       <button type="button" class="btn-icon" id="mob-install-btn" data-pwa-install data-pwa-mode="when-available" aria-label="${esc(t('pwa.install_phone'))}" title="${esc(t('pwa.install_phone'))}">${icon('smartphone')}</button>
       <div class="notif-wrap">
         <button type="button" class="btn-icon" id="mob-notif-btn" aria-label="${esc(t('notifications.center_title'))}">${icon('bell')}</button>

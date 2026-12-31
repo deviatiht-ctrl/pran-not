@@ -247,9 +247,22 @@ export function canUseFeature(sub, featureKey) {
   return Boolean(limits[featureKey]);
 }
 
+const TRIAL_BANNER_DISMISS_KEY = 'prannot.trial_banner_dismissed';
+
+export function isTrialBannerDismissed() {
+  try {
+    return sessionStorage.getItem(TRIAL_BANNER_DISMISS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** Affiche une bannière d'essai ou d'expiration dans un conteneur donné. */
-export function renderTrialBanner(container, sub) {
-  if (!container || !sub) return;
+export function renderTrialBanner(container, sub, { variant = 'compact', dismissible = false } = {}) {
+  if (!container || !sub || sub.is_admin_unlimited) {
+    if (container) container.innerHTML = '';
+    return;
+  }
   const lang = getLang();
   const days = getDaysRemaining(sub);
   const trial = isTrialActive(sub);
@@ -260,40 +273,107 @@ export function renderTrialBanner(container, sub) {
     return;
   }
 
-  let badgeText = '';
-  let msg = '';
-  let tone = 'info';
-
-  if (trial) {
-    tone = days <= 2 ? 'warn' : 'info';
-    badgeText = lang === 'fr' ? `Essai gratuit · ${days}j` : `Esè gratis · ${days}j`;
-    msg = lang === 'fr'
-      ? `Il vous reste ${days} jour(s) d'essai gratuit sur le plan Pro. Choisissez un plan pour continuer sans interruption.`
-      : `Ou rete ${days} jou nan peryòd esè gratis ou sou plan Pro a. Chwazi yon plan pou w kontinye san koupe.`;
-  } else if (paid && days <= 5) {
-    tone = 'warn';
-    badgeText = lang === 'fr' ? `Expire dans ${days}j` : `Ap fini nan ${days}j`;
-    msg = lang === 'fr'
-      ? `Votre abonnement expire dans ${days} jour(s). Renouvelez dès maintenant.`
-      : `Abònman w lan ap fini nan ${days} jou. Renouvle l kounye a.`;
-  } else {
-    tone = 'danger';
-    badgeText = lang === 'fr' ? 'Essai expiré' : 'Esè a fini';
-    msg = lang === 'fr'
-      ? 'Votre période d’essai est terminée. Passez à un plan (dès 250 GDS/mois) pour débloquer toutes les fonctionnalités.'
-      : 'Peryòd esè w la fini. Chwazi yon plan (apati 250 GDS/mwa) pou w debloke tout fonksyon yo.';
+  const isExpired = !trial && !paid;
+  if (dismissible && !isExpired && isTrialBannerDismissed()) {
+    container.innerHTML = '';
+    return;
   }
 
-  const cta = lang === 'fr' ? 'Voir les plans' : 'Wè plan yo';
+  let badgeText = '';
+  let title = '';
+  let msg = '';
+  let cta = '';
+  let tone = 'trial';
+  let showProgress = false;
+  let progressPct = 100;
+  let progressLabel = '';
+
+  if (trial) {
+    tone = days <= 2 ? 'warn' : 'trial';
+    showProgress = true;
+    progressPct = Math.max(8, Math.min(100, Math.round((days / 7) * 100)));
+    badgeText = lang === 'fr'
+      ? `Essai gratuit · ${days}j restant${days > 1 ? 's' : ''}`
+      : `Esè gratis · ${days} jou rete`;
+    title = lang === 'fr'
+      ? (days <= 2 ? 'Votre essai gratuit se termine bientôt' : 'Vous profitez de l’essai gratuit Plan Pro')
+      : (days <= 2 ? 'Esè gratis ou a prèske fini' : 'Ou sou Esè Gratis Plan Pro a');
+    msg = lang === 'fr'
+      ? 'Passez à un plan dès 250 GDS/mois (MonCash / Natcash) pour garder toutes vos notes et outils IA sans interruption.'
+      : 'Chwazi yon plan apati 250 GDS/mwa (MonCash / Natcash) pou w kontinye itilize nòt ou yo ak tout zouti IA san koupe.';
+    cta = lang === 'fr' ? 'Choisir un plan' : 'Chwazi yon plan';
+    progressLabel = lang === 'fr' ? `${days} / 7 jours restants` : `${days} / 7 jou rete`;
+  } else if (paid && days <= 5) {
+    tone = 'warn';
+    badgeText = lang === 'fr' ? `Expire dans ${days}j` : `Ap fini nan ${days} jou`;
+    title = lang === 'fr' ? 'Votre abonnement arrive à échéance' : 'Abònman w lan prèske ekspire';
+    msg = lang === 'fr'
+      ? `Renouvelez dès maintenant pour continuer sans coupure (il vous reste ${days} jour${days > 1 ? 's' : ''}).`
+      : `Renouvle abònman w lan kounye a pou w pa pèdi aksè w (ou rete ${days} jou).`;
+    cta = lang === 'fr' ? 'Renouveler' : 'Renouvle kounye a';
+  } else {
+    tone = 'danger';
+    badgeText = lang === 'fr' ? 'Essai expiré' : 'Esè gratis la fini';
+    title = lang === 'fr' ? 'Votre période d’essai gratuit est terminée' : 'Peryòd esè gratis ou a fini';
+    msg = lang === 'fr'
+      ? 'Choisissez un plan dès 250 GDS/mois avec MonCash ou Natcash pour débloquer toutes vos fonctionnalités.'
+      : 'Chwazi yon plan apati 250 GDS/mwa ak MonCash oswa Natcash pou w debloke tout fonksyonalite w yo.';
+    cta = lang === 'fr' ? 'Activer un plan' : 'Aktive yon plan';
+  }
+
+  const isHero = variant === 'hero';
+  const perksHtml = isHero && (trial || isExpired)
+    ? `<div class="sub-banner-perks">
+        <span>${icon('camera')} ${esc(lang === 'fr' ? 'OCR Tableau' : 'OCR Tablo')}</span>
+        <span>${icon('mic')} ${esc(lang === 'fr' ? 'Audio + IA' : 'Odyo + IA')}</span>
+        <span>${icon('sparkles')} ${esc(lang === 'fr' ? 'Tuteur IA' : 'Titè IA')}</span>
+      </div>`
+    : '';
+
+  const progressHtml = showProgress
+    ? `<div class="sub-banner-progress">
+        <div class="sub-banner-progress-track"><span style="width:${progressPct}%"></span></div>
+        <span class="sub-banner-progress-label">${esc(progressLabel)}</span>
+      </div>`
+    : '';
+
+  const dismissHtml = dismissible && !isExpired
+    ? `<button type="button" class="sub-banner-close" data-sub-banner-dismiss aria-label="${esc(lang === 'fr' ? 'Masquer pour cette session' : 'Kache pou sesyon sa a')}">${icon('x')}</button>`
+    : '';
+
   container.innerHTML = `
-    <div class="sub-banner sub-banner--${tone}">
+    <div class="sub-banner sub-banner--${tone} ${isHero ? 'sub-banner--hero' : 'sub-banner--compact'}" role="region" aria-label="${esc(badgeText)}">
+      <div class="sub-banner-glow" aria-hidden="true"></div>
       <div class="sub-banner-left">
-        <span class="sub-banner-pill">${icon('sparkles')} ${esc(badgeText)}</span>
-        <span class="sub-banner-text">${esc(msg)}</span>
+        <div class="sub-banner-top">
+          <span class="sub-banner-pill">
+            <span class="sub-banner-dot" aria-hidden="true"></span>
+            ${icon('sparkles')}
+            <span>${esc(badgeText)}</span>
+          </span>
+          ${perksHtml}
+        </div>
+        <div class="sub-banner-title">${esc(title)}</div>
+        <p class="sub-banner-text">${esc(msg)}</p>
+        ${progressHtml}
       </div>
-      <a class="btn btn-sm btn-primary sub-banner-cta" href="${appUrl('pages/plans.html')}">${esc(cta)} ${icon('arrow-right')}</a>
+      <div class="sub-banner-right">
+        <a class="btn btn-primary sub-banner-cta" href="${appUrl('pages/plans.html')}">
+          <span>${esc(cta)}</span>
+          ${icon('arrow-right')}
+        </a>
+        <span class="sub-banner-price-hint">${esc(lang === 'fr' ? 'Dès 250 GDS / mois' : 'Apati 250 GDS / mwa')}</span>
+      </div>
+      ${dismissHtml}
     </div>
   `;
+
+  if (dismissible && !isExpired) {
+    container.querySelector('[data-sub-banner-dismiss]')?.addEventListener('click', () => {
+      try { sessionStorage.setItem(TRIAL_BANNER_DISMISS_KEY, '1'); } catch { /* ignore */ }
+      container.innerHTML = '';
+    });
+  }
 }
 
 /** Lance un paiement PlopPlop via l'Edge Function plopplop-checkout. */
