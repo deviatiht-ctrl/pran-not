@@ -4,7 +4,7 @@
    ===================================================================== */
 import '../supabase.js';
 import { requireAuth, updateProfile, appUrl } from '../auth.js';
-import { t, getLang, setLang } from '../i18n.js';
+import { t, getLang, setLang, applyI18n } from '../i18n.js';
 import { ensureFooter } from '../navbar.js';
 import { icons, icon, esc, toast, setLoading, pageEnter, normalizeWhatsAppPhone } from '../utils.js';
 import { attachUniversityPicker, universityPatch } from '../universities.js';
@@ -260,11 +260,41 @@ function renderStep() {
     }
 
     const langBtn = document.getElementById('onb-lang-btn');
+    let faculties = DEFAULT_FACULTIES;
+    const levels = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'master'];
+
+    function refreshLocalizedLists() {
+      const curLang = getLang();
+      const facGridEl = document.getElementById('faculty-grid');
+      if (facGridEl) {
+        facGridEl.querySelectorAll('input[name="faculty_id"]').forEach((radio) => {
+          const f = faculties.find((item) => item.id === radio.value);
+          const span = radio.closest('label')?.querySelector('span');
+          if (f && span) span.textContent = curLang === 'fr' ? f.name_fr : f.name_ht;
+        });
+      }
+      if (levelSel) {
+        const curLevel = levelSel.value;
+        levelSel.innerHTML = levels
+          .map((lv) => `<option value="${lv}" ${curLevel === lv ? 'selected' : ''}>${esc(t(`onboarding.levels.${lv}`))}</option>`)
+          .join('');
+      }
+    }
+
     if (langBtn) {
       langBtn.textContent = getLang().toUpperCase();
       langBtn.addEventListener('click', async () => {
-        await setLang(getLang() === 'ht' ? 'fr' : 'ht', { persistProfile: false });
-        location.reload();
+        const nextLang = getLang() === 'ht' ? 'fr' : 'ht';
+        await setLang(nextLang, { persistProfile: false });
+        langBtn.textContent = nextLang.toUpperCase();
+        document.querySelectorAll('input[name="language"]').forEach((r) => {
+          r.checked = r.value === nextLang;
+          r.dataset.userTouched = '1';
+        });
+        applyI18n(document);
+        refreshLocalizedLists();
+        renderOnboardingPlans();
+        renderStep();
       });
     }
 
@@ -281,7 +311,6 @@ function renderStep() {
     }
 
     // Facultés depuis DB (avec repli statique)
-    let faculties = DEFAULT_FACULTIES;
     try {
       const { data } = await db.from('pran_not_faculties').select('*').order('position');
       if (data?.length) faculties = data;
@@ -321,13 +350,12 @@ function renderStep() {
     }
 
     // Niveaux
-    const levels = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'master'];
     if (levelSel) {
       levelSel.innerHTML = levels.map((lv) => `<option value="${lv}" ${profile?.level === lv ? 'selected' : ''}>${esc(t(`onboarding.levels.${lv}`))}</option>`).join('');
     }
 
     document.querySelectorAll('input[name="language"]').forEach((r) => {
-      if (!r.dataset.userTouched) r.checked = r.value === (profile?.language || getLang());
+      if (!r.dataset.userTouched) r.checked = r.value === getLang();
     });
 
     renderOnboardingPlans();

@@ -92,6 +92,33 @@ export const DEFAULT_PLANS = [
   },
 ];
 
+const DEFAULT_PLANS_BY_ID = new Map(DEFAULT_PLANS.map((p) => [p.id, p]));
+
+function cleanPlanField(val, fallback) {
+  if (typeof val === 'string') {
+    return val.includes('\uFFFD') && typeof fallback === 'string' ? fallback : val;
+  }
+  if (Array.isArray(val)) {
+    const hasCorrupt = val.some((item) => typeof item === 'string' && item.includes('\uFFFD'));
+    return hasCorrupt && Array.isArray(fallback) ? fallback : val;
+  }
+  return val;
+}
+
+function sanitizePlanRow(row) {
+  const def = DEFAULT_PLANS_BY_ID.get(row?.id);
+  if (!def) return row;
+  return {
+    ...row,
+    name_ht: cleanPlanField(row.name_ht, def.name_ht),
+    name_fr: cleanPlanField(row.name_fr, def.name_fr),
+    description_ht: cleanPlanField(row.description_ht, def.description_ht),
+    description_fr: cleanPlanField(row.description_fr, def.description_fr),
+    features_ht: cleanPlanField(row.features_ht, def.features_ht),
+    features_fr: cleanPlanField(row.features_fr, def.features_fr),
+  };
+}
+
 /** Récupère les plans d'abonnement actifs (avec repli statique hors-ligne). */
 export async function fetchActivePlans(forceRefresh = false) {
   if (_cachedPlans && !forceRefresh) return _cachedPlans;
@@ -102,8 +129,8 @@ export async function fetchActivePlans(forceRefresh = false) {
       .eq('is_active', true)
       .order('sort_order', { ascending: true });
     if (!error && Array.isArray(data)) {
-      _cachedPlans = data;
-      return data;
+      _cachedPlans = data.map(sanitizePlanRow);
+      return _cachedPlans;
     }
   } catch { /* fallback */ }
   return DEFAULT_PLANS;
