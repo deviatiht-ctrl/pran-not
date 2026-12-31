@@ -52,7 +52,14 @@
 }
 
 .nav-menu-wrap { position: relative; }
-.nav-menu-wrap .menu { right: 0; top: calc(100% + 10px); }
+.nav-menu-wrap .menu {
+  right: 0;
+  top: calc(100% + 10px);
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .nav-menu-head { padding: var(--sp-3); border-bottom: 1px solid var(--c-border); margin-bottom: var(--sp-1); }
 .nav-menu-head strong { display: block; font-size: var(--fs-sm); color: var(--c-navy); }
 .nav-menu-head span { font-size: var(--fs-xs); color: var(--c-text-muted); }
