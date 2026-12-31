@@ -308,9 +308,9 @@ export function renderTrialBanner(container, sub, { variant = 'compact', dismiss
     badgeText = lang === 'fr' ? `Expire dans ${days}j` : `Ap fini nan ${days} jou`;
     title = lang === 'fr' ? 'Votre abonnement arrive à échéance' : 'Abònman w lan prèske ekspire';
     msg = lang === 'fr'
-      ? `Renouvelez dès maintenant pour continuer sans coupure (il vous reste ${days} jour${days > 1 ? 's' : ''}).`
-      : `Renouvle abònman w lan kounye a pou w pa pèdi aksè w (ou rete ${days} jou).`;
-    cta = lang === 'fr' ? 'Renouveler' : 'Renouvle kounye a';
+      ? `Il vous reste ${days} jour${days > 1 ? 's' : ''}. Vous pourrez renouveler votre plan dès l’échéance ou changer de formule.`
+      : `Ou rete ${days} jou sou plan ou a. W ap ka renouvle l lè l ekspire oswa chwazi yon lòt plan.`;
+    cta = lang === 'fr' ? 'Voir les plans' : 'Wè plan yo';
   } else {
     tone = 'danger';
     badgeText = lang === 'fr' ? 'Essai expiré' : 'Esè gratis la fini';

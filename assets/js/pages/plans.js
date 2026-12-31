@@ -114,16 +114,12 @@ function renderPlansGrid(plans, sub, lang) {
   if (!grid) return;
 
   const activePlanId = isPaidActive(sub) ? sub.plan_id : null;
-  const daysLeft = getDaysRemaining(sub);
-  const inRenewalWindow = !!activePlanId && !!sub?.current_period_end && daysLeft <= 5;
 
   grid.innerHTML = plans.map((plan) => {
     const name = lang === 'fr' ? plan.name_fr : plan.name_ht;
     const tagline = lang === 'fr' ? plan.tagline_fr : plan.tagline_ht;
     const features = (lang === 'fr' ? plan.features_fr : plan.features_ht) || [];
     const isCurrent = activePlanId === plan.id;
-    const canRenew = isCurrent && inRenewalWindow;
-    const isDisabled = isCurrent && !canRenew;
 
     const featuresHtml = features.map((feat) => {
       const isLocked = /^(Pa gen|Pas d)/i.test(feat);
@@ -137,11 +133,9 @@ function renderPlansGrid(plans, sub, lang) {
       `;
     }).join('');
 
-    const btnLabel = canRenew
-      ? (lang === 'fr' ? `Renouveler · ${plan.price_gds} GDS` : `Renouvle · ${plan.price_gds} GDS`)
-      : isCurrent
-        ? (lang === 'fr' ? 'Plan actuel' : 'Plan aktyèl ou')
-        : (lang === 'fr' ? `Payer ${plan.price_gds} GDS` : `Peye ${plan.price_gds} GDS`);
+    const btnLabel = isCurrent
+      ? (lang === 'fr' ? 'Plan actuel' : 'Plan aktyèl ou')
+      : (lang === 'fr' ? `Payer ${plan.price_gds} GDS` : `Peye ${plan.price_gds} GDS`);
 
     return `
       <article class="plan-card ${plan.is_popular ? 'plan-card--popular' : ''}">
@@ -158,7 +152,7 @@ function renderPlansGrid(plans, sub, lang) {
           type="button"
           class="btn ${plan.is_popular ? 'btn-primary' : 'btn-secondary'} plan-cta"
           data-plan-id="${esc(plan.id)}"
-          ${isDisabled ? 'disabled' : ''}
+          ${isCurrent ? 'disabled' : ''}
         >
           ${icon('credit-card')} <span>${esc(btnLabel)}</span>
         </button>
