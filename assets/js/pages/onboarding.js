@@ -12,7 +12,6 @@ import {
   DEFAULT_PLANS,
   fetchActivePlans,
   getSavedSignupPlanChoice,
-  saveSignupPlanChoice,
   clearSignupPlanChoice,
 } from '../subscription.js';
 
@@ -20,7 +19,38 @@ const db = window.db;
 let step = 1;
 const TOTAL = 4;
 let plansList = DEFAULT_PLANS;
-let selectedPlan = getSavedSignupPlanChoice();
+let currentUserId = null;
+let selectedPlan = 'trial';
+
+function onboardingPlanKey(userId) {
+  return userId ? `prannot.onb_plan:${userId}` : null;
+}
+
+function getOnboardingPlanChoice(userId) {
+  const key = onboardingPlanKey(userId);
+  if (!key) return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function saveOnboardingPlanChoice(userId, planId) {
+  const key = onboardingPlanKey(userId);
+  if (!key) return;
+  try {
+    localStorage.setItem(key, planId || 'trial');
+  } catch { /* ignore */ }
+}
+
+function clearOnboardingPlanChoice(userId) {
+  const key = onboardingPlanKey(userId);
+  if (!key) return;
+  try {
+    localStorage.removeItem(key);
+  } catch { /* ignore */ }
+}
 
 const DEFAULT_FACULTIES = [
   { id: 'medecine', name_fr: 'Médecine', name_ht: 'Medsin', icon: 'stethoscope' },
@@ -157,7 +187,7 @@ function renderOnboardingPlans() {
   container.querySelectorAll('input[name="onb_plan"]').forEach((radio) => {
     radio.addEventListener('change', () => {
       selectedPlan = radio.value;
-      saveSignupPlanChoice(selectedPlan);
+      saveOnboardingPlanChoice(currentUserId, selectedPlan);
       container.querySelectorAll('.onb-plan-card').forEach((card) => {
         card.classList.toggle('is-selected', card.dataset.planChoice === selectedPlan);
       });
@@ -212,15 +242,21 @@ function renderStep() {
     ensureFooter();
     pageEnter();
 
-    // Charger les plans actifs depuis Supabase (repli statique)
+    // Charger les plans actifs depuis Supabase (repli statique hors-ligne)
+    currentUserId = user?.id || null;
     plansList = await fetchActivePlans();
     const validIds = new Set(['trial', ...plansList.map((p) => p.id)]);
+    const ownChoice = getOnboardingPlanChoice(currentUserId);
     const metaChoice = user?.user_metadata?.selected_plan;
-    if (!validIds.has(selectedPlan)) {
-      selectedPlan = validIds.has(metaChoice) ? metaChoice : 'trial';
-    } else if (selectedPlan === 'trial' && metaChoice && metaChoice !== 'trial' && validIds.has(metaChoice)) {
-      // Si l'utilisateur a confirmé son email sur un autre appareil, récupérer son choix
+    const savedSignupChoice = getSavedSignupPlanChoice();
+    if (ownChoice && validIds.has(ownChoice)) {
+      selectedPlan = ownChoice;
+    } else if (metaChoice && validIds.has(metaChoice)) {
       selectedPlan = metaChoice;
+    } else if (validIds.has(savedSignupChoice)) {
+      selectedPlan = savedSignupChoice;
+    } else {
+      selectedPlan = 'trial';
     }
 
     const langBtn = document.getElementById('onb-lang-btn');
@@ -422,6 +458,7 @@ function renderStep() {
       }
 
       try { await db.rpc('pran_not_record_activity'); } catch { /* ignore */ }
+      clearOnboardingPlanChoice(currentUserId);
       clearSignupPlanChoice();
       const chosenPaid = selectedPlan !== 'trial' ? plansList.find((p) => p.id === selectedPlan) : null;
       if (chosenPaid) {
