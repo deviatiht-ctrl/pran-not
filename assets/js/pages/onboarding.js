@@ -21,6 +21,7 @@ const TOTAL = 4;
 let plansList = DEFAULT_PLANS;
 let currentUserId = null;
 let selectedPlan = 'trial';
+let languageRadioTouched = false;
 
 function onboardingPlanKey(userId) {
   return userId ? `prannot.onb_plan:${userId}` : null;
@@ -286,9 +287,11 @@ function renderStep() {
         const nextLang = getLang() === 'ht' ? 'fr' : 'ht';
         await setLang(nextLang, { persistProfile: false });
         langBtn.textContent = nextLang.toUpperCase();
-        document.querySelectorAll('input[name="language"]').forEach((r) => {
-          if (!r.dataset.userTouched) r.checked = r.value === nextLang;
-        });
+        if (!languageRadioTouched) {
+          document.querySelectorAll('input[name="language"]').forEach((r) => {
+            r.checked = r.value === nextLang;
+          });
+        }
         applyI18n(document);
         refreshLocalizedLists();
         renderOnboardingPlans();
@@ -352,9 +355,11 @@ function renderStep() {
       levelSel.innerHTML = levels.map((lv) => `<option value="${lv}" ${profile?.level === lv ? 'selected' : ''}>${esc(t(`onboarding.levels.${lv}`))}</option>`).join('');
     }
 
-    document.querySelectorAll('input[name="language"]').forEach((r) => {
-      if (!r.dataset.userTouched) r.checked = r.value === getLang();
-    });
+    if (!languageRadioTouched) {
+      document.querySelectorAll('input[name="language"]').forEach((r) => {
+        r.checked = r.value === getLang();
+      });
+    }
 
     renderOnboardingPlans();
     icons();
@@ -368,7 +373,7 @@ function renderStep() {
   });
   document.querySelectorAll('input[name="language"]').forEach((r) => {
     r.addEventListener('change', async () => {
-      r.dataset.userTouched = '1';
+      languageRadioTouched = true;
       await setLang(r.value, { persistProfile: false });
       const langBtnEl = document.getElementById('onb-lang-btn');
       if (langBtnEl) langBtnEl.textContent = r.value.toUpperCase();
